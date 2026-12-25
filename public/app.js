@@ -408,8 +408,7 @@ $("project-form").addEventListener("submit", async (event) => {
     projectType: $("project-type").value,
     defaultLanguage: $("project-language").value,
     repositoryUrl: $("project-repository").value,
-    defaultBranch: $("project-branch").value,
-    visibility: $("project-visibility").value
+    defaultBranch: $("project-branch").value
   };
   try {
     await api("/api/projects", { method: "POST", body: JSON.stringify(payload) });

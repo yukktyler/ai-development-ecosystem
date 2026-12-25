@@ -703,6 +703,105 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
     return json({ success: true, status: decision, executionStarted: false });
   }
 
+  const enqueueMatch = path.match(/^\\/api\\/workflows\\/([0-9a-f-]{36})\\/enqueue$/i);
+  if (enqueueMatch && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (user.role !== "owner") return json({ error: "Owner permission required to enqueue workflow execution." }, 403);
+    const body = await readJson(request);
+    const mode = body?.mode === undefined ? "dry_run" : body.mode;
+    if (mode !== "dry_run") return json({ error: "Only dry-run execution is available. Live provider execution is not enabled." }, 400);
+    const workflow = await env.DB.prepare(
+      "SELECT w.id, w.project_id, w.status FROM workflow_runs w JOIN projects p ON p.id = w.project_id WHERE w.id = ? AND p.organization_id = ?"
+    ).bind(enqueueMatch[1], user.organization_id).first<{ id: string; project_id: string; status: string }>();
+    if (!workflow) return json({ error: "Workflow not found" }, 404);
+    if (workflow.status !== "approved") return json({ error: "Workflow must be approved before it can be queued." }, 409);
+    const jobId = crypto.randomUUID();
+    try {
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO execution_jobs (id, organization_id, project_id, workflow_run_id, status, execution_mode, created_by) VALUES (?, ?, ?, ?, 'queued', 'dry_run', ?)")
+          .bind(jobId, user.organization_id, workflow.project_id, workflow.id, user.id),
+        env.DB.prepare("UPDATE workflow_runs SET status = 'queued', started_at = NULL, finished_at = NULL, error_json = NULL WHERE id = ? AND status = 'approved'")
+          .bind(workflow.id),
+        env.DB.prepare("UPDATE tasks SET status = 'queued', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'pending'")
+          .bind(workflow.id),
+        env.DB.prepare("UPDATE workflow_steps SET status = 'queued' WHERE workflow_run_id = ? AND status = 'pending'")
+          .bind(workflow.id)
+      ]);
+    } catch {
+      return json({ error: "This workflow already has an active execution job or could not be queued." }, 409);
+    }
+    await audit(env, "workflow.enqueue.dry_run", user.id, "success", user.organization_id, "user");
+    return json({ success: true, execution: { id: jobId, workflowRunId: workflow.id, status: "queued", mode: "dry_run" } }, 201);
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
+async function handleExecutions(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+  if (path === "/api/executions" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT j.id, j.project_id, j.workflow_run_id, j.status, j.execution_mode,
+              j.attempt_count, j.created_at, j.started_at, j.finished_at,
+              p.name AS project_name, w.workflow_type AS workflow_name
+       FROM execution_jobs j JOIN projects p ON p.id = j.project_id
+       JOIN workflow_runs w ON w.id = j.workflow_run_id
+       WHERE j.organization_id = ? ORDER BY j.created_at DESC LIMIT 100`
+    ).bind(user.organization_id).all();
+    return json({ executions: result.results || [] });
+  }
+
+  const dryRunMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/dry-run$/i);
+  if (dryRunMatch && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (user.role !== "owner") return json({ error: "Owner permission required to run a dry-run." }, 403);
+    const job = await env.DB.prepare("SELECT id, workflow_run_id FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued' AND execution_mode = 'dry_run'")
+      .bind(dryRunMatch[1], user.organization_id).first<{ id: string; workflow_run_id: string }>();
+    if (!job) return json({ error: "Queued dry-run job not found." }, 404);
+    const preview = JSON.stringify({
+      mode: "dry_run", providerRequestSent: false,
+      message: "Orchestration preview completed. No AI provider was called and no usage was charged.",
+      completedAt: new Date().toISOString()
+    });
+    const batch = await env.DB.batch([
+      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued'")
+        .bind(job.id, user.organization_id),
+      env.DB.prepare("UPDATE tasks SET status = 'review', output_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'running')")
+        .bind(preview, job.workflow_run_id, job.id),
+      env.DB.prepare("UPDATE workflow_steps SET status = 'review', result_json = ? WHERE workflow_run_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'running')")
+        .bind(preview, job.workflow_run_id, job.id),
+      env.DB.prepare("UPDATE workflow_runs SET status = 'review', finished_at = CURRENT_TIMESTAMP, error_json = NULL WHERE id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'running')")
+        .bind(job.workflow_run_id, job.id),
+      env.DB.prepare("UPDATE execution_jobs SET status = 'completed', result_json = ?, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'running'")
+        .bind(preview, job.id)
+    ]);
+    if ((batch[0]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already been claimed or changed." }, 409);
+    await audit(env, "execution.dry_run.complete", user.id, "success", user.organization_id, "user");
+    return json({ success: true, execution: { id: job.id, status: "completed", mode: "dry_run", result: JSON.parse(preview) } });
+  }
+
+  const cancelMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/cancel$/i);
+  if (cancelMatch && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (user.role !== "owner") return json({ error: "Owner permission required to cancel execution jobs." }, 403);
+    const job = await env.DB.prepare("SELECT id, workflow_run_id FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued'")
+      .bind(cancelMatch[1], user.organization_id).first<{ id: string; workflow_run_id: string }>();
+    if (!job) return json({ error: "Queued execution job not found." }, 404);
+    const batch = await env.DB.batch([
+      env.DB.prepare("UPDATE execution_jobs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued'")
+        .bind(job.id, user.organization_id),
+      env.DB.prepare("UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
+        .bind(job.workflow_run_id, job.id),
+      env.DB.prepare("UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
+        .bind(job.workflow_run_id, job.id),
+      env.DB.prepare("UPDATE workflow_runs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
+        .bind(job.workflow_run_id, job.id)
+    ]);
+    if ((batch[0]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already changed." }, 409);
+    await audit(env, "execution.cancel", user.id, "success", user.organization_id, "user");
+    return json({ success: true, status: "cancelled" });
+  }
   return json({ error: "Not found" }, 404);
 }
 
@@ -1189,6 +1288,10 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   if (url.pathname === "/api/security" || url.pathname.startsWith("/api/security/")) {
     return handleSecurity(request, env, url.pathname);
+  }
+
+  if (url.pathname === "/api/executions" || url.pathname.startsWith("/api/executions/")) {
+    return handleExecutions(request, env, url.pathname);
   }
 
   if (url.pathname === "/api/usage/policy") {

@@ -1980,7 +1980,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "central-assistant-chat-foundation-20261226-0010"
+        releaseId: "assistant-task-planning-orchestrator-20261226-0014"
       });
     } catch {
       return json({

@@ -572,6 +572,138 @@ async function handleAgents(request: Request, env: Env, path: string): Promise<R
   return json({ error: "Not found" }, 404);
 }
 
+
+async function handleWorkflows(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+
+  if (path === "/api/workflows" && request.method === "GET") {
+    const projectId = new URL(request.url).searchParams.get("projectId");
+    const base = "SELECT w.id, w.project_id, w.workflow_type AS name, w.status, w.current_step, w.started_at, w.finished_at, p.name AS project_name, " +
+      "(SELECT COUNT(*) FROM workflow_steps s WHERE s.workflow_run_id = w.id) AS step_count, " +
+      "(SELECT a.status FROM approvals a WHERE a.organization_id = p.organization_id AND a.action_type = 'workflow_run' AND json_extract(a.action_payload, '$.workflowRunId') = w.id ORDER BY a.created_at DESC LIMIT 1) AS approval_status " +
+      "FROM workflow_runs w JOIN projects p ON p.id = w.project_id WHERE p.organization_id = ?";
+    const result = projectId
+      ? await env.DB.prepare(base + " AND p.id = ? ORDER BY w.rowid DESC").bind(user.organization_id, projectId).all()
+      : await env.DB.prepare(base + " ORDER BY w.rowid DESC").bind(user.organization_id).all();
+    return json({ workflows: result.results || [] });
+  }
+
+  if (path === "/api/workflows" && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (!["owner", "admin", "developer"].includes(user.role)) return json({ error: "Workflow creation permission required" }, 403);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+    const projectId = typeof body.projectId === "string" ? body.projectId : "";
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const steps = Array.isArray(body.steps) ? body.steps : [];
+    if (!/^[0-9a-f-]{36}$/i.test(projectId) || !name || name.length > 100 ||
+        /[\x00-\x1F\x7F]/.test(name) || steps.length < 1 || steps.length > 12) {
+      return json({ error: "Choose a project, enter a workflow name, and add 1–12 valid steps." }, 400);
+    }
+    const project = await env.DB.prepare(
+      "SELECT id FROM projects WHERE id = ? AND organization_id = ? AND status <> 'archived'"
+    ).bind(projectId, user.organization_id).first<{ id: string }>();
+    if (!project) return json({ error: "Project not found or archived." }, 404);
+
+    const normalized: Array<{ id: string; title: string; description: string; agentId: string | null }> = [];
+    for (const item of steps) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return json({ error: "Each workflow step must be an object." }, 400);
+      const step = item as Record<string, unknown>;
+      const title = typeof step.title === "string" ? step.title.trim() : "";
+      const description = typeof step.description === "string" ? step.description.trim() : "";
+      const agentId = step.agentId === null || step.agentId === "" || step.agentId === undefined
+        ? null : typeof step.agentId === "string" ? step.agentId : "invalid";
+      if (!title || title.length > 120 || /[\x00-\x1F\x7F]/.test(title) ||
+          description.length > 2000 || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(description) ||
+          (agentId !== null && !/^[0-9a-f-]{36}$/i.test(agentId))) {
+        return json({ error: "One or more workflow steps contain invalid fields." }, 400);
+      }
+      if (agentId) {
+        const agent = await env.DB.prepare(
+          "SELECT id FROM agents WHERE id = ? AND organization_id = ? AND status <> 'disabled'"
+        ).bind(agentId, user.organization_id).first<{ id: string }>();
+        if (!agent) return json({ error: "An assigned agent is unavailable in this organization." }, 400);
+      }
+      normalized.push({ id: crypto.randomUUID(), title, description, agentId });
+    }
+
+    const workflowId = crypto.randomUUID();
+    const approvalId = crypto.randomUUID();
+    const statements: D1PreparedStatement[] = [
+      env.DB.prepare(
+        "INSERT INTO workflow_runs (id, project_id, workflow_type, status, current_step) VALUES (?, ?, ?, 'pending_approval', ?)"
+      ).bind(workflowId, projectId, name, normalized[0].title),
+      env.DB.prepare(
+        "INSERT INTO approvals (id, organization_id, project_id, action_type, action_payload, status, requested_by) VALUES (?, ?, ?, 'workflow_run', ?, 'pending', ?)"
+      ).bind(approvalId, user.organization_id, projectId, JSON.stringify({ workflowRunId: workflowId }), user.id)
+    ];
+    for (const step of normalized) {
+      const taskId = crypto.randomUUID();
+      statements.push(
+        env.DB.prepare(
+          "INSERT INTO tasks (id, project_id, assigned_agent_id, title, description, status, priority, input_json, output_json) VALUES (?, ?, ?, ?, ?, 'pending', 3, '{}', '{}')"
+        ).bind(taskId, projectId, step.agentId, step.title, step.description || null),
+        env.DB.prepare(
+          "INSERT INTO workflow_steps (id, workflow_run_id, task_id, step_name, status) VALUES (?, ?, ?, ?, 'pending')"
+        ).bind(step.id, workflowId, taskId, step.title)
+      );
+    }
+    await env.DB.batch(statements);
+    await audit(env, "workflow.create", user.id, "success", user.organization_id, "user");
+    return json({ success: true, workflow: { id: workflowId, name, project_id: projectId, status: "pending_approval", step_count: normalized.length } }, 201);
+  }
+
+  const workflowMatch = path.match(/^\/api\/workflows\/([0-9a-f-]{36})$/i);
+  if (workflowMatch && request.method === "GET") {
+    const workflow = await env.DB.prepare(
+      "SELECT w.id, w.project_id, w.workflow_type AS name, w.status, w.current_step, w.started_at, w.finished_at, p.name AS project_name FROM workflow_runs w JOIN projects p ON p.id = w.project_id WHERE w.id = ? AND p.organization_id = ?"
+    ).bind(workflowMatch[1], user.organization_id).first();
+    if (!workflow) return json({ error: "Workflow not found" }, 404);
+    const steps = await env.DB.prepare(
+      "SELECT s.id, s.step_name, s.status, s.attempt, t.id AS task_id, t.title, t.description, t.assigned_agent_id, a.name AS agent_name FROM workflow_steps s LEFT JOIN tasks t ON t.id = s.task_id LEFT JOIN agents a ON a.id = t.assigned_agent_id WHERE s.workflow_run_id = ? ORDER BY s.rowid"
+    ).bind(workflowMatch[1]).all();
+    return json({ workflow, steps: steps.results || [] });
+  }
+
+  const decisionMatch = path.match(/^\/api\/workflows\/([0-9a-f-]{36})\/decision$/i);
+  if (decisionMatch && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (!["owner", "admin"].includes(user.role)) return json({ error: "Only Owner or Admin can approve workflow plans." }, 403);
+    const body = await readJson(request);
+    const decision = body?.decision;
+    if (decision !== "approved" && decision !== "rejected") return json({ error: "Decision must be approved or rejected." }, 400);
+    const workflow = await env.DB.prepare(
+      "SELECT w.id, w.project_id, w.status FROM workflow_runs w JOIN projects p ON p.id = w.project_id WHERE w.id = ? AND p.organization_id = ?"
+    ).bind(decisionMatch[1], user.organization_id).first<{ id: string; project_id: string; status: string }>();
+    if (!workflow) return json({ error: "Workflow not found" }, 404);
+    if (workflow.status !== "pending_approval") return json({ error: "This workflow is no longer awaiting approval." }, 409);
+    const approval = await env.DB.prepare(
+      "SELECT id FROM approvals WHERE organization_id = ? AND project_id = ? AND action_type = 'workflow_run' AND json_extract(action_payload, '$.workflowRunId') = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1"
+    ).bind(user.organization_id, workflow.project_id, workflow.id).first<{ id: string }>();
+    if (!approval) return json({ error: "Pending approval record not found." }, 409);
+    const statements: D1PreparedStatement[] = [
+      env.DB.prepare("UPDATE approvals SET status = ?, reviewed_by = ? WHERE id = ? AND organization_id = ? AND status = 'pending'")
+        .bind(decision, user.id, approval.id, user.organization_id),
+      env.DB.prepare("UPDATE workflow_runs SET status = ?, finished_at = CASE WHEN ? = 'rejected' THEN CURRENT_TIMESTAMP ELSE finished_at END WHERE id = ?")
+        .bind(decision, decision, workflow.id)
+    ];
+    if (decision === "rejected") {
+      statements.push(env.DB.prepare(
+        "UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'pending'"
+      ).bind(workflow.id));
+      statements.push(env.DB.prepare(
+        "UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'pending'"
+      ).bind(workflow.id));
+    }
+    await env.DB.batch(statements);
+    await audit(env, "workflow." + decision, user.id, "success", user.organization_id, "user");
+    return json({ success: true, status: decision, executionStarted: false });
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
 async function handleUsagePolicy(request: Request, env: Env): Promise<Response> {
   const user = await currentUser(request, env);
   if (!user) return json({ error: "Authentication required" }, 401);
@@ -935,7 +1067,11 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return handleAgents(request, env, url.pathname);
   }
 
-  if (url.pathname === "/api/workflows" || url.pathname.startsWith("/api/workflows/")) {\n    return handleWorkflows(request, env, url.pathname);\n  }\n\n  if (url.pathname === "/api/usage/policy") {
+  if (url.pathname === "/api/workflows" || url.pathname.startsWith("/api/workflows/")) {
+    return handleWorkflows(request, env, url.pathname);
+  }
+
+  if (url.pathname === "/api/usage/policy") {
     return handleUsagePolicy(request, env);
   }
 

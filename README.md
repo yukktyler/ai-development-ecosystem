@@ -56,4 +56,10 @@ Do not add AI provider keys to source control. Use encrypted Worker secrets for 
 
 ## Verification status
 
-The source and D1 schema have been updated, but production Worker deployment and end-to-end authentication tests are still pending. GitHub Actions currently reports failed jobs without runner step details; do not treat CI as passing until a successful run is recorded for the latest `main` commit.
+- GitHub Actions static checks and the Wrangler Worker bundle dry run have passed on the latest verified CI commit.
+- D1 migrations `0001_initial.sql` and `0002_auth_sessions.sql` are applied. A read-only integrity check returned no foreign-key violations.
+- The production Worker is deployed, with the D1 and static-assets bindings and the encrypted `OWNER_BOOTSTRAP_KEY` secret present.
+- Public Worker Preview URLs are disabled.
+- Automatic Cloudflare Builds are paused until a dedicated build credential is configured. Do not reuse build credentials belonging to another Worker.
+- The database currently has no Owner account. Complete the one-time Owner setup from the website before using the workspace.
+- Live browser-based authentication and full end-to-end workflow tests are not yet verified. Do not treat the platform as complete until the latest `main` commit is deployed to Cloudflare and those tests pass.

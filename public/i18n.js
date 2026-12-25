@@ -392,7 +392,7 @@
       "Revoke sessions": "撤销会话",
       "Save": "保存",
       "Approve plan": "批准计划",
-      "Reject": "拒绝"
+      "Reject": "拒绝",
       "Build with an": "与",
       "Use your Owner username and password.": "使用所有者用户名和密码。",
       "First-time setup": "首次设置",

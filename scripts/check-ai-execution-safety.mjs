@@ -1,0 +1,29 @@
+import { readFileSync } from "node:fs";
+
+const source = readFileSync("src/ai/execution-gate.ts", "utf8");
+const migration = readFileSync("database/migrations/0012_workers_ai_free_model_catalog.sql", "utf8");
+
+for (const required of [
+  "AI_EXECUTION_HARD_DISABLED = true",
+  "FREE_ONLY_EXECUTION_APPROVED = false",
+  '"@cf/zai-org/glm-4.7-flash"',
+  '"@cf/google/gemma-4-26b-a4b-it"',
+  'input.allowPaidModels',
+  'input.providerAdapterKey !== "cloudflare_workers_ai"',
+  "freeModelSet.has(input.modelKey)",
+  'code: "GLOBAL_EXECUTION_PAUSED"'
+]) {
+  if (!source.includes(required)) throw new Error("Missing AI safety gate: " + required);
+}
+
+if (/\u0E00-\u0E7F/u.test(source + migration)) {
+  throw new Error("Thai script is prohibited.");
+}
+if (/fetch\s*\(|\.run\s*\(|\.execute\s*\(/.test(source)) {
+  throw new Error("Execution gate must not make provider or database calls.");
+}
+if (!/enabled\s*\)\s*\nSELECT[\s\S]*?,\s*0\s*\nFROM providers/i.test(migration)) {
+  throw new Error("Free model catalog must remain disabled by default.");
+}
+
+console.log("✓ AI execution is fail-closed, free-model-only, and makes no provider calls.");

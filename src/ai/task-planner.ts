@@ -23,10 +23,10 @@ export type AssistantTaskPlan = {
 };
 
 const categories: Array<{ category: AssistantPlanCategory; pattern: RegExp }> = [
-  { category: "software", pattern: /\b(code|app|website|web site|software|bug|debug|fix|build|develop|program|api|database|deploy|repository|repo|frontend|backend|កម្មវិធី|គេហទំព័រ|កូដ|ជួសជុល|បង្កើតប្រព័ន្ធ)\b/i },
-  { category: "research", pattern: /\b(research|compare|analy[sz]e|investigate|find out|evaluate|market|competitor|ស្រាវជ្រាវ|វិភាគ|ប្រៀបធៀប)\b/i },
-  { category: "writing", pattern: /\b(write|draft|rewrite|translate|summari[sz]e|document|content|email|សរសេរ|បកប្រែ|សង្ខេប)\b/i },
-  { category: "data", pattern: /\b(data|spreadsheet|excel|csv|report|chart|dashboard|calculate|dataset|ទិន្នន័យ|របាយការណ៍|គណនា)\b/i }
+  { category: "software", pattern: /(?:\b(code|app|website|web site|software|bug|debug|fix|build|develop|program|api|database|deploy|repository|repo|frontend|backend)\b|កម្មវិធី|គេហទំព័រ|កូដ|ជួសជុល|បង្កើតប្រព័ន្ធ)/i },
+  { category: "research", pattern: /(?:\b(research|compare|analy[sz]e|investigate|find out|evaluate|market|competitor)\b|ស្រាវជ្រាវ|វិភាគ|ប្រៀបធៀប)/i },
+  { category: "writing", pattern: /(?:\b(write|draft|rewrite|translate|summari[sz]e|document|content|email)\b|សរសេរ|បកប្រែ|សង្ខេប)/i },
+  { category: "data", pattern: /(?:\b(data|spreadsheet|excel|csv|report|chart|dashboard|calculate|dataset)\b|ទិន្នន័យ|របាយការណ៍|គណនា)/i }
 ];
 
 const workflowTemplates: Record<AssistantPlanCategory, AssistantPlanStep[]> = {

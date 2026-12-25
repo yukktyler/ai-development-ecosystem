@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync("src/ai/execution-gate.ts", "utf8");
 const migration = readFileSync("database/migrations/0012_workers_ai_free_model_catalog.sql", "utf8");
+const apiSource = readFileSync("src/index.ts", "utf8");
 
 for (const required of [
   "AI_EXECUTION_HARD_DISABLED = true",
@@ -16,7 +17,10 @@ for (const required of [
   if (!source.includes(required)) throw new Error("Missing AI safety gate: " + required);
 }
 
-if (/\u0E00-\u0E7F/u.test(source + migration)) {
+if (!/if \(allowAiExecution \|\| allowPaidModels\)[\s\S]*?return json\([\s\S]*?\}, 423\)/.test(apiSource)) {
+  throw new Error("Usage policy API must reject attempts to enable AI or paid execution while the global gate is locked.");
+}
+if (/\u0E00-\u0E7F/u.test(source + migration + apiSource)) {
   throw new Error("Thai script is prohibited.");
 }
 if (/fetch\s*\(|\.run\s*\(|\.execute\s*\(/.test(source)) {

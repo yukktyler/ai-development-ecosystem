@@ -73,7 +73,7 @@ const appPatterns = [
   /new Error\("([^"]+)"/g
 ];
 const dynamicFragments = new Set([
-  "Remaining: ", "Step ", "Workflow ", "Revoked ", "Created @",
+  "Remaining:", "Step", "Workflow", "Revoked", "Created @",
   "Revoke all sessions for @", "Archive project “",
   "Reject this workflow plan? Its pending tasks will be cancelled.",
   "Revoke every active session for @"

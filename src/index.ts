@@ -1239,7 +1239,14 @@ export default {
         statusText: response.statusText,
         headers
       });
-    } catch {
+    } catch (error) {
+      const url = new URL(request.url);
+      console.error("Unhandled Worker request error", {
+        path: url.pathname,
+        method: request.method,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        errorMessage: (error instanceof Error ? error.message : String(error)).slice(0, 300)
+      });
       return json({ error: "Service temporarily unavailable" }, 503, { "Retry-After": "5" });
     }
   }

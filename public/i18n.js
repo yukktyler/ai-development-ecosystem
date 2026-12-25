@@ -197,7 +197,7 @@
       "Revoke sessions": "ដក Session",
       "Save": "រក្សាទុក",
       "Approve plan": "អនុម័តផែនការ",
-      "Reject": "បដិសេធ"
+      "Reject": "បដិសេធ",
       "Create the first Owner": "បង្កើត Owner ដំបូង",
       "Strong password (12–128 characters)": "ពាក្យសម្ងាត់រឹងមាំ (12–128 តួអក្សរ)",
       "Create Owner workspace": "បង្កើត Workspace របស់ Owner",

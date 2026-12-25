@@ -20,7 +20,7 @@
     "test:assistant-planner": "node scripts/check-assistant-planner.mjs",
     "test:assistant-orchestrator": "node scripts/test-assistant-orchestrator.mjs && node scripts/check-assistant-orchestrator.mjs",
     "test:assistant-execution-engine": "node scripts/test-assistant-execution-engine.mjs && node scripts/check-assistant-execution-engine.mjs",
-    "test:workers-ai-adapter": "node scripts/test-workers-ai-adapter.mjs && node scripts/check-workers-ai-adapter.mjs"
+    "test:workers-ai-adapter": "node --experimental-strip-types scripts/test-workers-ai-adapter.mjs && node scripts/check-workers-ai-adapter.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

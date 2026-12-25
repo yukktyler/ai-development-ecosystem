@@ -1556,7 +1556,7 @@ export default {
       return json({ error: "Service temporarily unavailable" }, 503, { "Retry-After": "5" });
     }
   },
-  async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
+  async scheduled(_controller: { scheduledTime: number; cron: string }, env: Env, _ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
     await recoverExpiredExecutions(env);
   }
 } satisfies ExportedHandler<Env> & {

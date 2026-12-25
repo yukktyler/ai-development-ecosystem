@@ -6,6 +6,8 @@ const i18n = readFileSync("public/i18n.js", "utf8");
 for (const token of ["function renderAssistantTaskPlan", "message.plan", "task.objective", "task.deliverable", "task.dependsOn", "section.append(list)"]) assert.ok(app.includes(token), token);
 for (const token of [".assistant-task-plan", ".assistant-task-item", ".assistant-task-status"]) assert.ok(css.includes(token), token);
 for (const token of ["Specialist workflow", "Deliverable:", "Depends on:", "លំហូរការងារ Specialist", "专家工作流程"]) assert.ok(i18n.includes(token), token);
+assert.ok(i18n.includes(String.raw`/^Depends on: (\d+) previous task\(s\)$/`), "dependency-count translation must match numeric counts");
+assert.ok(i18n.includes(String.raw`/^This is the saved execution plan, not completed AI work\.$/`), "task-plan note translation must match its final period");
 if (/\\u0E00-\\u0E7F/u.test(app + css + i18n)) throw new Error("Thai script is prohibited.");
 const start = app.indexOf("function renderAssistantTaskPlan");
 const end = app.indexOf("function renderAssistantMessages", start);

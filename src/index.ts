@@ -1,19 +1,236 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  OWNER_BOOTSTRAP_KEY?: string;
 }
 
-const json = (data: unknown, status = 200): Response =>
-  Response.json(data, {
-    status,
-    headers: {
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff"
+type UserRow = {
+  id: string;
+  username: string;
+  display_name: string | null;
+  status: string;
+  password_hash?: string;
+};
+
+const SESSION_DAYS = 7;
+const PASSWORD_ITERATIONS = 310_000;
+const SESSION_COOKIE = "__Host-aide_session";
+
+const json = (data: unknown, status = 200, extraHeaders: HeadersInit = {}): Response => {
+  const headers = new Headers(extraHeaders);
+  headers.set("Content-Type", "application/json; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("X-Frame-Options", "DENY");
+  return Response.json(data, { status, headers });
+};
+
+const cookieHeader = (value: string, maxAge: number): string =>
+  `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+
+function base64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+}
+
+function fromBase64url(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+async function digest(value: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return base64url(new Uint8Array(bytes));
+}
+
+async function passwordHash(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PASSWORD_ITERATIONS, hash: "SHA-256" },
+    key,
+    256
+  );
+  return `pbkdf2$${PASSWORD_ITERATIONS}$${base64url(salt)}$${base64url(new Uint8Array(bits))}`;
+}
+
+async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [algorithm, iterationsText, saltText, expectedText] = stored.split("$");
+  const iterations = Number(iterationsText);
+  if (algorithm !== "pbkdf2" || !Number.isInteger(iterations) || iterations < 100_000 || iterations > 1_000_000 || !saltText || !expectedText) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: fromBase64url(saltText), iterations, hash: "SHA-256" },
+    key,
+    256
+  );
+  const actual = base64url(new Uint8Array(bits));
+  return actual === expectedText;
+}
+
+function parseCookie(request: Request, name: string): string | null {
+  const cookie = request.headers.get("Cookie") || "";
+  for (const part of cookie.split(";")) {
+    const [key, ...value] = part.trim().split("=");
+    if (key === name) return value.join("=") || null;
+  }
+  return null;
+}
+
+function sameOrigin(request: Request): boolean {
+  const origin = request.headers.get("Origin");
+  return !!origin && origin === new URL(request.url).origin;
+}
+
+async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+  const length = Number(request.headers.get("Content-Length") || "0");
+  if (length > 8192) return null;
+  if (!(request.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) return null;
+  try {
+    const body: unknown = await request.json();
+    if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+    return body as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+async function audit(env: Env, action: string, actorId: string | null, outcome: string): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO audit_logs (id, actor_type, actor_id, action, outcome) VALUES (?, 'system', ?, ?, ?)"
+  ).bind(crypto.randomUUID(), actorId, action, outcome).run();
+}
+
+async function createSession(env: Env, userId: string): Promise<{ token: string; expiresAt: string }> {
+  const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString();
+  await env.DB.prepare(
+    "INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)"
+  ).bind(crypto.randomUUID(), userId, await digest(token), expiresAt).run();
+  return { token, expiresAt };
+}
+
+async function currentUser(request: Request, env: Env): Promise<UserRow | null> {
+  const token = parseCookie(request, SESSION_COOKIE);
+  if (!token) return null;
+  return env.DB.prepare(
+    `SELECT u.id, u.username, u.display_name, u.status
+     FROM auth_sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'`
+  ).bind(await digest(token), new Date().toISOString()).first<UserRow>();
+}
+
+async function handleAuth(request: Request, env: Env, path: string): Promise<Response> {
+  if (path === "/api/auth/me" && request.method === "GET") {
+    const user = await currentUser(request, env);
+    return user ? json({ authenticated: true, user }) : json({ authenticated: false }, 401);
+  }
+
+  if (path === "/api/auth/logout" && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403, { "Set-Cookie": cookieHeader("", 0) });
+    const token = parseCookie(request, SESSION_COOKIE);
+    if (token) await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").bind(await digest(token)).run();
+    return json({ success: true }, 200, { "Set-Cookie": cookieHeader("", 0) });
+  }
+
+  if (path === "/api/auth/bootstrap" && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (!env.OWNER_BOOTSTRAP_KEY) return json({ error: "Owner bootstrap is not configured. Set OWNER_BOOTSTRAP_KEY in Worker secrets." }, 503);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+    const key = typeof body.bootstrapKey === "string" ? body.bootstrapKey : "";
+    const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0, 80) : "";
+    const organizationName = typeof body.organizationName === "string" ? body.organizationName.trim().slice(0, 100) : "My Workspace";
+    if (key.length !== env.OWNER_BOOTSTRAP_KEY.length || !constantTimeEqual(key, env.OWNER_BOOTSTRAP_KEY)) return json({ error: "Invalid bootstrap key" }, 403);
+    if (!/^[a-z0-9_]{3,32}$/.test(username) || password.length < 12 || password.length > 128) {
+      return json({ error: "Username must be 3–32 characters. Password must be 12–128 characters." }, 400);
     }
-  });
+    const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM users").first<{ count: number }>();
+    if ((count?.count || 0) > 0) return json({ error: "Owner setup has already been completed." }, 409);
+
+    const userId = crypto.randomUUID();
+    const organizationId = crypto.randomUUID();
+    const hash = await passwordHash(password);
+    await env.DB.prepare(
+      "INSERT INTO users (id, username, password_hash, display_name) VALUES (?, ?, ?, ?)"
+    ).bind(userId, username, hash, displayName || username).run();
+    await env.DB.prepare(
+      "INSERT INTO organizations (id, name, owner_user_id) VALUES (?, ?, ?)"
+    ).bind(organizationId, organizationName, userId).run();
+    await env.DB.prepare(
+      "INSERT INTO memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'owner')"
+    ).bind(crypto.randomUUID(), organizationId, userId).run();
+    await audit(env, "owner.bootstrap", userId, "success");
+    const session = await createSession(env, userId);
+    return json({ success: true, user: { id: userId, username, display_name: displayName || username } }, 201, {
+      "Set-Cookie": cookieHeader(session.token, SESSION_DAYS * 86400)
+    });
+  }
+
+  if (path === "/api/auth/login" && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+    const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    if (!/^[a-z0-9_]{3,32}$/.test(username) || password.length < 1 || password.length > 128) return json({ error: "Invalid username or password" }, 400);
+
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const attemptKey = await digest(`${ip}:${username}`);
+    const now = Math.floor(Date.now() / 1000);
+    const attempt = await env.DB.prepare(
+      "SELECT attempt_count, window_started_at FROM auth_login_attempts WHERE attempt_key = ?"
+    ).bind(attemptKey).first<{ attempt_count: number; window_started_at: number }>();
+    if (attempt && now - attempt.window_started_at < 900 && attempt.attempt_count >= 8) {
+      return json({ error: "Too many attempts. Try again in 15 minutes." }, 429, { "Retry-After": "900" });
+    }
+
+    const user = await env.DB.prepare(
+      "SELECT id, username, display_name, status, password_hash FROM users WHERE username = ?"
+    ).bind(username).first<UserRow>();
+    const valid = !!user && user.status === "active" && await verifyPassword(password, user.password_hash || "");
+    if (!valid || !user) {
+      const count = attempt && now - attempt.window_started_at < 900 ? attempt.attempt_count + 1 : 1;
+      const started = attempt && now - attempt.window_started_at < 900 ? attempt.window_started_at : now;
+      await env.DB.prepare(
+        `INSERT INTO auth_login_attempts (attempt_key, attempt_count, window_started_at, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(attempt_key) DO UPDATE SET attempt_count = excluded.attempt_count,
+         window_started_at = excluded.window_started_at, updated_at = excluded.updated_at`
+      ).bind(attemptKey, count, started, now).run();
+      await audit(env, "auth.login", null, "failure");
+      return json({ error: "Invalid username or password" }, 401);
+    }
+
+    await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?").bind(attemptKey).run();
+    const session = await createSession(env, user.id);
+    await audit(env, "auth.login", user.id, "success");
+    return json({ success: true, user: { id: user.id, username: user.username, display_name: user.display_name } }, 200, {
+      "Set-Cookie": cookieHeader(session.token, SESSION_DAYS * 86400)
+    });
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
 
 async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
+
+  if (url.pathname.startsWith("/api/auth/")) {
+    return handleAuth(request, env, url.pathname);
+  }
 
   if (url.pathname === "/api/health" && request.method === "GET") {
     try {

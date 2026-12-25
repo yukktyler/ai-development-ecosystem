@@ -703,7 +703,7 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
     return json({ success: true, status: decision, executionStarted: false });
   }
 
-  const enqueueMatch = path.match(/^\\/api\\/workflows\\/([0-9a-f-]{36})\\/enqueue$/i);
+  const enqueueMatch = path.match(/^\/api\\/workflows\\/([0-9a-f-]{36})\\/enqueue$/i);
   if (enqueueMatch && request.method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
     if (user.role !== "owner") return json({ error: "Owner permission required to enqueue workflow execution." }, 403);
@@ -752,7 +752,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     return json({ executions: result.results || [] });
   }
 
-  const dryRunMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/dry-run$/i);
+  const dryRunMatch = path.match(/^\/api\\/executions\\/([0-9a-f-]{36})\\/dry-run$/i);
   if (dryRunMatch && request.method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
     if (user.role !== "owner") return json({ error: "Owner permission required to run a dry-run." }, 403);
@@ -781,7 +781,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     return json({ success: true, execution: { id: job.id, status: "completed", mode: "dry_run", result: JSON.parse(preview) } });
   }
 
-  const cancelMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/cancel$/i);
+  const cancelMatch = path.match(/^\/api\\/executions\\/([0-9a-f-]{36})\\/cancel$/i);
   if (cancelMatch && request.method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
     if (user.role !== "owner") return json({ error: "Owner permission required to cancel execution jobs." }, 403);

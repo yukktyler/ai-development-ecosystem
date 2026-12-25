@@ -1870,11 +1870,13 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     }, 201);
   }
 
-  const messagesMatch = path.match(/^\/api\\/assistant\/conversations\\/([0-9a-f-]{36})\/messages$/i);
-  if (messagesMatch && request.method === "GET") {
+  const messagePath = path.split("/");
+  if (messagePath.length === 6 && messagePath[1] === "api" && messagePath[2] === "assistant" &&
+      messagePath[3] === "conversations" && /^[0-9a-f-]{36}$/i.test(messagePath[4]) &&
+      messagePath[5] === "messages" && request.method === "GET") {
     const conversation = await env.DB.prepare(
       "SELECT id FROM assistant_conversations WHERE id = ? AND organization_id = ?"
-    ).bind(messagesMatch[1], user.organization_id).first<{ id: string }>();
+    ).bind(messagePath[4], user.organization_id).first<{ id: string }>();
     if (!conversation) return json({ error: "Conversation not found." }, 404);
     const result = await env.DB.prepare(
       "SELECT id, role, content, status, created_at FROM assistant_messages WHERE conversation_id = ? AND organization_id = ? ORDER BY created_at, rowid LIMIT 200"

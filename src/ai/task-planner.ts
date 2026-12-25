@@ -1,3 +1,5 @@
+import { FREE_MODEL_ALLOWLIST, type FreeModelRouteResult } from "./model-router.mjs";
+
 export type AssistantPlanCategory = "software" | "research" | "writing" | "data" | "general";
 
 export type AssistantPlanStep = {
@@ -14,6 +16,8 @@ export type AssistantTaskPlan = {
   routing: {
     provider: "Cloudflare Workers AI";
     modelCandidates: string[];
+    eligibleCandidates: FreeModelRouteResult["candidates"];
+    routeReady: boolean;
     execution: "paused";
     reason: string;
   };
@@ -62,7 +66,7 @@ const workflowTemplates: Record<AssistantPlanCategory, AssistantPlanStep[]> = {
   ]
 };
 
-export function buildAssistantTaskPlan(content: string): AssistantTaskPlan {
+export function buildAssistantTaskPlan(content: string, route: FreeModelRouteResult): AssistantTaskPlan {
   const category = categories.find(item => item.pattern.test(content))?.category || "general";
   const normalized = content.replace(/\s+/g, " ").trim();
   const requestSummary = normalized.length > 180 ? normalized.slice(0, 177) + "…" : normalized;
@@ -72,9 +76,11 @@ export function buildAssistantTaskPlan(content: string): AssistantTaskPlan {
     requestSummary,
     routing: {
       provider: "Cloudflare Workers AI",
-      modelCandidates: ["@cf/zai-org/glm-4.7-flash", "@cf/google/gemma-4-26b-a4b-it"],
+      modelCandidates: [...FREE_MODEL_ALLOWLIST],
+      eligibleCandidates: route.candidates,
+      routeReady: route.ready,
       execution: "paused",
-      reason: "Free-tier candidates are catalogued but disabled. No model is selected or called until free-only execution is explicitly approved and quota enforcement is active."
+      reason: route.message || route.reason
     },
     steps: workflowTemplates[category].map(step => ({ ...step })),
     completionChecks: [
@@ -102,7 +108,7 @@ export function formatAssistantTaskPlan(plan: AssistantTaskPlan): string {
     steps,
     "Completion checks:",
     ...plan.completionChecks.map(check => `- ${check}`),
-    "AI execution remains paused. Free-tier model candidates are listed for future routing, but neither model is enabled or invoked.",
+    "AI execution remains paused. The model router checks the live enabled catalog, but no model is invoked.",
     "Explicit approval is still required before consuming free AI quota, using any paid service, or performing external actions."
   ].join("\n");
 }

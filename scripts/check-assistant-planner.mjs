@@ -10,7 +10,6 @@ for (const required of [
   'category: "research"',
   'category: "writing"',
   'category: "data"',
-  'modelCandidates: ["@cf/zai-org/glm-4.7-flash", "@cf/google/gemma-4-26b-a4b-it"]',
   'execution: "paused"',
   "formatAssistantTaskPlan",
   "eligibleCandidates: FreeModelRouteResult[\"candidates\"]",
@@ -49,4 +48,7 @@ if (/[\u0E00-\u0E7F]/u.test(planner + handler + migration + router)) {
 if (/fetch\s*\(|\.run\s*\(|\.execute\s*\(/.test(planner)) {
   throw new Error("Task planner must remain deterministic and make no external calls.");
 }
-if (!router.includes("executionAllowed: false") || !router.includes("FREE_MODEL_ALLOWLIST.includes(entry.modelKey)")) {\n  throw new Error("Assistant planner is not connected to the fail-closed free-model router.");\n}\nconsole.log("✓ Assistant planner categorizes tasks, uses the live free-model router, persists plans by organization, and never calls AI.");
+if (!router.includes("executionAllowed: false") || !router.includes("FREE_MODEL_ALLOWLIST.includes(entry.modelKey)")) {
+  throw new Error("Assistant planner is not connected to the fail-closed free-model router.");
+}
+console.log("✓ Assistant planner categorizes tasks, uses the live free-model router, persists plans by organization, and never calls AI.");

@@ -832,21 +832,53 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     });
   }
 
-  const dryRunMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/dry-run$/i);
+  const dryRunMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/dry-run$/i);
   if (dryRunMatch && request.method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
     if (user.role !== "owner") return json({ error: "Owner permission required to run a dry-run." }, 403);
-    const job = await env.DB.prepare("SELECT id, workflow_run_id FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued' AND execution_mode = 'dry_run'")
-      .bind(dryRunMatch[1], user.organization_id).first<{ id: string; workflow_run_id: string }>();
-    if (!job) return json({ error: "Queued dry-run job not found." }, 404);
+    const job = await env.DB.prepare(
+      "SELECT id, workflow_run_id, status, execution_mode, attempt_count, result_json FROM execution_jobs WHERE id = ? AND organization_id = ?"
+    ).bind(dryRunMatch[1], user.organization_id)
+      .first<{ id: string; workflow_run_id: string; status: string; execution_mode: string; attempt_count: number; result_json: string | null }>();
+    if (!job || job.execution_mode !== "dry_run") return json({ error: "Execution job not found." }, 404);
+
+    // A repeated request after completion returns the original result without
+    // creating another attempt or mutating tasks/workflow state.
+    if (job.status === "completed" && job.result_json) {
+      try {
+        return json({
+          success: true,
+          idempotentReplay: true,
+          execution: { id: job.id, status: "completed", mode: "dry_run", result: JSON.parse(job.result_json) }
+        });
+      } catch {
+        return json({ error: "Stored dry-run result is invalid; no new attempt was started." }, 500);
+      }
+    }
+    if (job.status !== "queued") return json({ error: "Execution job is not available for a dry-run." }, 409);
+
+    const attemptNumber = job.attempt_count + 1;
+    const attemptId = crypto.randomUUID();
+    const idempotencyKey = `dry_run:${job.id}:${attemptNumber}`;
     const preview = JSON.stringify({
       mode: "dry_run", providerRequestSent: false,
       message: "Orchestration preview completed. No AI provider was called and no usage was charged.",
       completedAt: new Date().toISOString()
     });
     const batch = await env.DB.batch([
-      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued'")
-        .bind(job.id, user.organization_id),
+      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND attempt_count = ?")
+        .bind(job.id, user.organization_id, job.attempt_count),
+      env.DB.prepare(
+        `INSERT INTO execution_attempts
+         (id, organization_id, execution_job_id, attempt_number, idempotency_key, status)
+         SELECT ?, ?, ?, ?, ?, 'started'
+         WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'running' AND attempt_count = ?)`
+      ).bind(attemptId, user.organization_id, job.id, attemptNumber, idempotencyKey, job.id, user.organization_id, attemptNumber),
+      env.DB.prepare(
+        `INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
+         SELECT ?, ?, ?, ?, 'dry_run.started', 'info', 'Dry-run attempt started; no AI provider will be called.', ?
+         WHERE EXISTS (SELECT 1 FROM execution_attempts WHERE id = ? AND status = 'started')`
+      ).bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, JSON.stringify({ attemptNumber, idempotencyKey }), attemptId),
       env.DB.prepare("UPDATE tasks SET status = 'review', output_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'running')")
         .bind(preview, job.workflow_run_id, job.id),
       env.DB.prepare("UPDATE workflow_steps SET status = 'review', result_json = ? WHERE workflow_run_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'running')")
@@ -855,12 +887,24 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
         .bind(job.workflow_run_id, job.id),
       env.DB.prepare("UPDATE execution_jobs SET status = 'completed', result_json = ?, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'running'")
         .bind(preview, job.id),
-      env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json) SELECT ?, ?, ?, ?, 'dry_run.completed', 'info', 'Dry-run completed; no AI provider was called and no usage was charged.', ? WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'completed')")
-        .bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, preview, job.id)
+      env.DB.prepare(
+        `UPDATE execution_attempts
+         SET status = 'succeeded', result_json = ?, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND status = 'started'
+           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'completed')`
+      ).bind(preview, attemptId, job.id),
+      env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json) SELECT ?, ?, ?, ?, 'dry_run.completed', 'info', 'Dry-run completed; no AI provider was called and no usage was charged.', ? WHERE EXISTS (SELECT 1 FROM execution_attempts WHERE id = ? AND status = 'succeeded')")
+        .bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, JSON.stringify({ attemptNumber, idempotencyKey, providerRequestSent: false }), attemptId)
     ]);
-    if ((batch[0]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already been claimed or changed." }, 409);
+    if ((batch[0]?.meta?.changes || 0) !== 1 || (batch[1]?.meta?.changes || 0) !== 1) {
+      return json({ error: "This execution job has already been claimed or changed." }, 409);
+    }
     await audit(env, "execution.dry_run.complete", user.id, "success", user.organization_id, "user");
-    return json({ success: true, execution: { id: job.id, status: "completed", mode: "dry_run", result: JSON.parse(preview) } });
+    return json({
+      success: true,
+      idempotentReplay: false,
+      execution: { id: job.id, status: "completed", mode: "dry_run", attemptNumber, result: JSON.parse(preview) }
+    });
   }
 
   const cancelMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/cancel$/i);

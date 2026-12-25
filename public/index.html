@@ -8,13 +8,14 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="stylesheet" href="/styles.css" />
     <title>AI Development Ecosystem</title>
+    <script src="/i18n.js" defer></script>
     <script src="/app.js" defer></script>
   </head>
   <body>
     <main>
       <header class="topbar">
         <div class="brand"><div class="brand-mark">AI</div><span>Development Ecosystem</span></div>
-        <div class="status"><span class="dot"></span><span id="system-status">Secure workspace</span></div>
+        <div class="topbar-tools"><label class="language-control" for="language-select"><span data-i18n="Language">Language</span><select id="language-select" aria-label="Select interface language"><option value="en">English</option><option value="km">ខ្មែរ</option><option value="zh">简体中文</option></select></label><div class="status"><span class="dot"></span><span id="system-status" data-i18n="Secure workspace">Secure workspace</span></div></div>
       </header>
 
       <section id="hero">

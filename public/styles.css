@@ -114,3 +114,5 @@ button{border:0;border-radius:14px;padding:13px 18px;background:linear-gradient(
 .security-log-item small{font-size:10px}
 #security-member-form .field input,#security-member-form .field select{width:100%;border:1px solid #33445d;background:#0b1422;color:#f2f6ff;border-radius:14px;padding:12px 13px;font:inherit;font-size:14px}
 @media(max-width:760px){.security-grid,.security-lower{grid-template-columns:1fr}.security-controls select{min-width:calc(50% - 8px)}}
+
+.topbar-tools{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}.language-control{display:flex;align-items:center;gap:7px;color:#9aacc3;font-size:11px}.language-control select{max-width:132px;border:1px solid #33445d;background:#0b1422;color:#edf3ff;border-radius:12px;padding:9px 11px;font:inherit;font-size:12px;outline:none}.language-control select:focus{border-color:#4ad7b3;box-shadow:0 0 0 3px #4ad7b322}@media(max-width:520px){.topbar-tools{gap:8px}.status{padding:7px 9px;font-size:10px}.language-control select{max-width:112px}}

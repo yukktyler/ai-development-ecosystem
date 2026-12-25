@@ -17,7 +17,8 @@
     "test:workers-ai-catalog": "node scripts/check-workers-ai-catalog.mjs",
     "test:ai-execution-safety": "node scripts/check-ai-execution-safety.mjs",
     "test:model-router": "node scripts/check-model-router.mjs",
-    "test:assistant-planner": "node scripts/check-assistant-planner.mjs"
+    "test:assistant-planner": "node scripts/check-assistant-planner.mjs",
+    "test:assistant-orchestrator": "node scripts/test-assistant-orchestrator.mjs && node scripts/check-assistant-orchestrator.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

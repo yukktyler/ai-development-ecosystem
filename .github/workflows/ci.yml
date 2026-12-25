@@ -37,6 +37,8 @@ jobs:
         run: npm run test:model-router
       - name: Verify assistant task planning and persistence
         run: npm run test:assistant-planner
+      - name: Verify central task orchestration graph
+        run: npm run test:assistant-orchestrator
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

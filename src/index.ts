@@ -1,5 +1,6 @@
 import { buildAssistantTaskPlan, formatAssistantTaskPlan } from "./ai/task-planner";
 import { buildFreeModelRoute } from "./ai/model-router.mjs";
+import { buildAssistantExecutionGraph } from "./ai/task-orchestrator.mjs";
 
 export interface Env {
   DB: D1Database;
@@ -1874,6 +1875,8 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     const assistantMessageId = crypto.randomUUID();
     const planId = crypto.randomUUID();
     const plan = buildAssistantTaskPlan(content, route);
+    const orchestration = buildAssistantExecutionGraph(plan, planId);
+    const persistedPlan = { ...plan, orchestration };
     const reply = formatAssistantTaskPlan(plan);
     await env.DB.batch([
       env.DB.prepare(
@@ -1884,7 +1887,7 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       ).bind(assistantMessageId, currentConversationId, user.organization_id, reply),
       env.DB.prepare(
         "INSERT INTO assistant_task_plans (id, organization_id, conversation_id, user_message_id, assistant_message_id, plan_json) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(planId, user.organization_id, currentConversationId, userMessageId, assistantMessageId, JSON.stringify(plan)),
+      ).bind(planId, user.organization_id, currentConversationId, userMessageId, assistantMessageId, JSON.stringify(persistedPlan)),
       env.DB.prepare(
         "UPDATE assistant_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ?"
       ).bind(currentConversationId, user.organization_id)
@@ -1894,10 +1897,10 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       success: true,
       conversationId: currentConversationId,
       aiExecutionEnabled: false,
-      plan,
+      plan: persistedPlan,
       messages: [
         { id: userMessageId, role: "user", content, status: "received" },
-        { id: assistantMessageId, role: "assistant", content: reply, status: "blocked", plan }
+        { id: assistantMessageId, role: "assistant", content: reply, status: "blocked", plan: persistedPlan }
       ]
     }, 201);
   }

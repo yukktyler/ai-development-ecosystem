@@ -27,10 +27,15 @@ for (const required of [
   "JSON.parse(model.capabilities)",
   "assistant_task_plans",
   "JSON.stringify(plan)",
+  "JSON.stringify(persistedPlan)",
   "LEFT JOIN assistant_task_plans",
   "aiExecutionEnabled: false"
 ]) {
-  if (!handler.includes(required)) throw new Error("Assistant API is missing plan persistence/retrieval: " + required);
+  if (required === "JSON.stringify(plan)") {
+    if (!handler.includes(required) && !handler.includes("JSON.stringify(persistedPlan)")) throw new Error("Assistant API is missing plan persistence/retrieval: " + required);
+  } else if (required === "JSON.stringify(persistedPlan)") {
+    if (!handler.includes(required) && !handler.includes("JSON.stringify(plan)")) throw new Error("Assistant API is missing plan persistence/retrieval: " + required);
+  } else if (!handler.includes(required)) throw new Error("Assistant API is missing plan persistence/retrieval: " + required);
 }
 for (const required of [
   "organization_id TEXT NOT NULL",

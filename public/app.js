@@ -1021,6 +1021,88 @@ function renderExecutionQueue(executions) {
       : "Dry-run preview only. Tasks are not actually executed.";
     footer.append(detail);
     if (activeUser?.role === "owner") {
+      const logsButton = document.createElement("button");
+      logsButton.type = "button";
+      logsButton.className = "secondary small-button";
+      logsButton.textContent = "View execution logs";
+      logsButton.setAttribute("aria-expanded", "false");
+      logsButton.addEventListener("click", async () => {
+        let logPanel = card.querySelector(".execution-log-panel");
+        if (logPanel && !logPanel.classList.contains("hidden")) {
+          logPanel.classList.add("hidden");
+          logsButton.textContent = "View execution logs";
+          logsButton.setAttribute("aria-expanded", "false");
+          return;
+        }
+        if (!logPanel) {
+          logPanel = document.createElement("section");
+          logPanel.className = "execution-log-panel";
+          logPanel.setAttribute("aria-label", "Execution event logs");
+          card.append(logPanel);
+        }
+        logPanel.classList.remove("hidden");
+        logPanel.replaceChildren();
+        const loading = document.createElement("p");
+        loading.className = "hint";
+        loading.textContent = "Loading execution logs…";
+        logPanel.append(loading);
+        logsButton.disabled = true;
+        logsButton.textContent = "Loading logs…";
+        logsButton.setAttribute("aria-expanded", "true");
+        try {
+          const result = await api("/api/executions/" + encodeURIComponent(execution.id) + "/logs");
+          logPanel.replaceChildren();
+          const events = Array.isArray(result.events) ? result.events : [];
+          if (!events.length) {
+            const empty = document.createElement("p");
+            empty.className = "hint";
+            empty.textContent = "No execution events have been recorded yet.";
+            logPanel.append(empty);
+          }
+          for (const event of events) {
+            const row = document.createElement("article");
+            row.className = "execution-log-event level-" + (["info", "warning", "error"].includes(event.level) ? event.level : "info");
+            const top = document.createElement("div");
+            top.className = "execution-log-heading";
+            const type = document.createElement("strong");
+            type.textContent = String(event.event_type || "event").replaceAll(".", " · ");
+            const level = document.createElement("span");
+            level.className = "execution-log-level";
+            level.textContent = event.level || "info";
+            top.append(type, level);
+            const message = document.createElement("p");
+            message.textContent = event.message || "";
+            const timestamp = document.createElement("time");
+            timestamp.className = "hint";
+            const date = new Date(String(event.created_at || "").replace(" ", "T") + (String(event.created_at || "").endsWith("Z") ? "" : "Z"));
+            timestamp.dateTime = Number.isNaN(date.getTime()) ? "" : date.toISOString();
+            timestamp.textContent = Number.isNaN(date.getTime()) ? String(event.created_at || "") : date.toLocaleString();
+            row.append(top, message, timestamp);
+            if (event.metadata_json) {
+              const details = document.createElement("details");
+              const summary = document.createElement("summary");
+              summary.textContent = "Event metadata";
+              const metadata = document.createElement("pre");
+              try { metadata.textContent = JSON.stringify(JSON.parse(event.metadata_json), null, 2); }
+              catch (_) { metadata.textContent = String(event.metadata_json); }
+              details.append(summary, metadata);
+              row.append(details);
+            }
+            logPanel.append(row);
+          }
+          logsButton.textContent = "Hide execution logs";
+        } catch (error) {
+          logPanel.replaceChildren();
+          const failure = document.createElement("p");
+          failure.className = "execution-log-error";
+          failure.textContent = error.message || "Unable to load execution logs.";
+          logPanel.append(failure);
+          logsButton.textContent = "Retry execution logs";
+        } finally {
+          logsButton.disabled = false;
+        }
+      });
+      footer.append(logsButton);
       const preflightButton = document.createElement("button");
       preflightButton.type = "button";
       preflightButton.className = "secondary small-button";

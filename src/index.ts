@@ -1890,7 +1890,11 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
 async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
 
-  if (url.pathname === "/api/assistant/conversations" || url.pathname.startsWith("/api/assistant/")) {\n    return handleAssistant(request, env, url.pathname);\n  }\n\n  if (url.pathname.startsWith("/api/auth/")) {
+  if (url.pathname === "/api/assistant/conversations" || url.pathname.startsWith("/api/assistant/")) {
+    return handleAssistant(request, env, url.pathname);
+  }
+
+  if (url.pathname.startsWith("/api/auth/")) {
     return handleAuth(request, env, url.pathname);
   }
 

@@ -16,7 +16,8 @@
     "test:i18n": "node scripts/check-i18n.mjs",
     "test:workers-ai-catalog": "node scripts/check-workers-ai-catalog.mjs",
     "test:ai-execution-safety": "node scripts/check-ai-execution-safety.mjs",
-    "test:model-router": "node scripts/check-model-router.mjs"
+    "test:model-router": "node scripts/check-model-router.mjs",
+    "test:assistant-planner": "node scripts/check-assistant-planner.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

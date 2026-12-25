@@ -41,6 +41,8 @@ jobs:
         run: npm run test:assistant-orchestrator
       - name: Verify assistant execution engine safety and state machine
         run: npm run test:assistant-execution-engine
+      - name: Verify Workers AI adapter and quota preflight safety
+        run: npm run test:workers-ai-adapter
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

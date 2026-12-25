@@ -89,12 +89,35 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
   const length = Number(request.headers.get("Content-Length") || "0");
   if (length > 8192) return null;
   if (!(request.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) return null;
+  if (!request.body) return null;
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
-    const body: unknown = await request.json();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 8192) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (!body || typeof body !== "object" || Array.isArray(body)) return null;
     return body as Record<string, unknown>;
   } catch {
     return null;
+  } finally {
+    reader.releaseLock();
   }
 }
 

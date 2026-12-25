@@ -4,6 +4,7 @@ const setupPanel = $("setup-panel");
 const dashboard = $("dashboard");
 const authMessage = $("auth-message");
 const setupMessage = $("setup-message");
+let activeUser = null;
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -21,11 +22,13 @@ function showMessage(target, message) {
 }
 
 function showWorkspace(user) {
+  activeUser = user;
   loginPanel.classList.add("hidden");
   setupPanel.classList.add("hidden");
   dashboard.classList.remove("hidden");
   $("dashboard-home").classList.remove("hidden");
   $("provider-center").classList.add("hidden");
+  $("usage-center").classList.add("hidden");
   $("hero").classList.add("hidden");
   $("foundation").classList.add("hidden");
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
@@ -35,6 +38,7 @@ function showWorkspace(user) {
 function showLogin() {
   dashboard.classList.add("hidden");
   $("provider-center").classList.add("hidden");
+  $("usage-center").classList.add("hidden");
   $("hero").classList.remove("hidden");
   $("foundation").classList.remove("hidden");
   setupPanel.classList.add("hidden");
@@ -280,6 +284,76 @@ $("provider-form").addEventListener("submit", async (event) => {
     showMessage($("provider-message"), error.message);
   } finally {
     submit.disabled = false;
+  }
+});
+
+function money(value) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value || 0));
+}
+
+async function loadUsagePolicy() {
+  const data = await api("/api/usage/policy");
+  const policy = data.policy;
+  $("allow-ai-execution").checked = !!policy.allowAiExecution;
+  $("allow-paid-models").checked = !!policy.allowPaidModels;
+  $("require-approval").checked = !!policy.requireApproval;
+  $("monthly-budget").value = policy.monthlyBudgetUsd;
+  $("daily-budget").value = policy.dailyBudgetUsd;
+  $("max-concurrent-runs").value = policy.maxConcurrentRuns;
+  $("max-tokens-per-request").value = policy.maxTokensPerRequest;
+  $("monthly-used").textContent = money(policy.monthlyUsedUsd);
+  $("daily-used").textContent = money(policy.dailyUsedUsd);
+  $("monthly-remaining").textContent = "Remaining: " + money(policy.monthlyRemainingUsd);
+  $("daily-remaining").textContent = "Remaining: " + money(policy.dailyRemainingUsd);
+  const isOwner = activeUser?.role === "owner";
+  for (const id of ["allow-ai-execution","allow-paid-models","require-approval","monthly-budget","daily-budget","max-concurrent-runs","max-tokens-per-request"]) {
+    $(id).disabled = !isOwner;
+  }
+  $("save-usage-policy").disabled = !isOwner;
+  if (!isOwner) showMessage($("usage-message"), "Read-only: only the Owner can change AI execution and budget policy.");
+}
+
+$("open-usage").addEventListener("click", async () => {
+  $("dashboard").classList.remove("hidden");
+  $("dashboard-home").classList.add("hidden");
+  $("provider-center").classList.add("hidden");
+  $("usage-center").classList.remove("hidden");
+  showMessage($("usage-message"), "Loading usage policy…");
+  try {
+    await loadUsagePolicy();
+    if (activeUser?.role === "owner") showMessage($("usage-message"), "AI execution remains disabled until the Owner explicitly enables it.");
+  } catch (error) {
+    showMessage($("usage-message"), error.message);
+  }
+});
+
+$("usage-back").addEventListener("click", () => {
+  $("usage-center").classList.add("hidden");
+  $("dashboard-home").classList.remove("hidden");
+});
+
+$("usage-policy-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = $("save-usage-policy");
+  submit.disabled = true;
+  showMessage($("usage-message"), "Saving policy…");
+  const payload = {
+    allowAiExecution: $("allow-ai-execution").checked,
+    allowPaidModels: $("allow-paid-models").checked,
+    requireApproval: $("require-approval").checked,
+    monthlyBudgetUsd: Number($("monthly-budget").value),
+    dailyBudgetUsd: Number($("daily-budget").value),
+    maxConcurrentRuns: Number($("max-concurrent-runs").value),
+    maxTokensPerRequest: Number($("max-tokens-per-request").value)
+  };
+  try {
+    await api("/api/usage/policy", { method: "PATCH", body: JSON.stringify(payload) });
+    await loadUsagePolicy();
+    showMessage($("usage-message"), "AI execution policy saved. No provider was called.");
+  } catch (error) {
+    showMessage($("usage-message"), error.message);
+  } finally {
+    submit.disabled = activeUser?.role !== "owner";
   }
 });
 

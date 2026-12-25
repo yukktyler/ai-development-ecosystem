@@ -240,6 +240,11 @@
       "Started:": "ចាប់ផ្តើម៖",
       "Finished:": "បញ្ចប់៖",
       "Attempt error": "កំហុសក្នុងការព្យាយាម",
+      "Execution analytics": "ស្ថិតិប្រតិបត្តិការ",
+      "Execution analytics · Last": "ស្ថិតិប្រតិបត្តិការ · ចុងក្រោយ",
+      "Retries:": "ការព្យាយាមឡើងវិញ៖",
+      "Dry-run analytics only · Provider requests: 0 · Usage charged: No": "ស្ថិតិ Dry-run ប៉ុណ្ណោះ · សំណើ Provider៖ 0 · មិនមានការគិតថ្លៃ",
+      "Performance by project": "លទ្ធផលតាមគម្រោង",
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -471,6 +476,11 @@
       "Started:": "开始：",
       "Finished:": "结束：",
       "Attempt error": "尝试错误",
+      "Execution analytics": "执行分析",
+      "Execution analytics · Last": "执行分析 · 最近",
+      "Retries:": "重试：",
+      "Dry-run analytics only · Provider requests: 0 · Usage charged: No": "仅 Dry-run 分析 · Provider 请求：0 · 未产生费用",
+      "Performance by project": "按项目查看表现",
     }
   };
   const supported = new Set(["en","km","zh"]);

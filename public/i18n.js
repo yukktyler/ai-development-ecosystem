@@ -207,7 +207,11 @@
       "Your agent team": "ក្រុម Agent របស់អ្នក",
       "Add step": "បន្ថែមជំហាន",
       "Workspace role": "តួនាទី Workspace",
-      "Require Owner approval": "ទាមទារការអនុម័តពី Owner"
+      "Require Owner approval": "ទាមទារការអនុម័តពី Owner",
+      "Select interface language": "ជ្រើសរើសភាសារបស់ចំណុចប្រទាក់",
+      "Describe this agent's responsibilities and boundaries.": "ពិពណ៌នាអំពីការទទួលខុសត្រូវ និងដែនកំណត់របស់ Agent នេះ។",
+      "e.g. Website release checklist": "ឧ. បញ្ជីត្រួតពិនិត្យការចេញផ្សាយគេហទំព័រ",
+      "Platform foundation": "មូលដ្ឋានគ្រឹះរបស់វេទិកា"
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -414,7 +418,11 @@
       "Temporary password": "临时密码",
       "Create member": "创建成员",
       "Allow paid models": "允许使用付费模型",
-      "Save AI policy": "保存 AI 策略"
+      "Save AI policy": "保存 AI 策略",
+      "Select interface language": "选择界面语言",
+      "Describe this agent's responsibilities and boundaries.": "描述此代理的职责和边界。",
+      "e.g. Website release checklist": "例如：网站发布检查清单",
+      "Platform foundation": "平台基础"
     }
   };
   const supported = new Set(["en","km","zh"]);

@@ -1627,6 +1627,119 @@ async function recoverExpiredExecutions(env: Env): Promise<void> {
   }
 }
 
+async function executeScheduledDryRunRetries(env: Env): Promise<void> {
+  const due = await env.DB.prepare(
+    `SELECT j.id, j.organization_id, j.workflow_run_id, j.attempt_count,
+            j.retry_count, j.max_attempts
+     FROM execution_jobs j
+     WHERE j.status = 'queued' AND j.execution_mode = 'dry_run'
+       AND j.retry_count > 0 AND j.attempt_count < j.max_attempts
+       AND EXISTS (
+         SELECT 1 FROM execution_events e
+         WHERE e.execution_job_id = j.id AND e.organization_id = j.organization_id
+           AND e.event_type = 'execution.retry.scheduled'
+           AND json_extract(e.metadata_json, '$.retryCount') = j.retry_count
+       )
+     ORDER BY j.updated_at ASC LIMIT 25`
+  ).all<{ id: string; organization_id: string; workflow_run_id: string; attempt_count: number; retry_count: number; max_attempts: number }>();
+
+  for (const job of due.results || []) {
+    const attemptNumber = job.attempt_count + 1;
+    const attemptId = crypto.randomUUID();
+    const idempotencyKey = `dry_run:${job.id}:${attemptNumber}`;
+    const preview = JSON.stringify({
+      mode: "dry_run",
+      providerRequestSent: false,
+      message: "Scheduled retry preview completed. No AI provider was called and no usage was charged.",
+      completedAt: new Date().toISOString()
+    });
+    const batch = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE execution_jobs
+         SET status = 'running', attempt_count = attempt_count + 1,
+             started_at = CURRENT_TIMESTAMP,
+             lease_expires_at = datetime('now', '+' || timeout_seconds || ' seconds'),
+             next_retry_at = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND organization_id = ? AND status = 'queued'
+           AND execution_mode = 'dry_run' AND retry_count = ? AND attempt_count = ?
+           AND attempt_count < max_attempts
+           AND EXISTS (
+             SELECT 1 FROM execution_events e
+             WHERE e.execution_job_id = execution_jobs.id
+               AND e.organization_id = execution_jobs.organization_id
+               AND e.event_type = 'execution.retry.scheduled'
+               AND json_extract(e.metadata_json, '$.retryCount') = execution_jobs.retry_count
+           )
+           AND (SELECT COUNT(*) FROM execution_jobs
+                WHERE organization_id = ? AND status = 'running')
+             < COALESCE((SELECT max_concurrent_runs FROM organization_ai_policies
+                         WHERE organization_id = ?), 1)`
+      ).bind(job.id, job.organization_id, job.retry_count, job.attempt_count, job.organization_id, job.organization_id),
+      env.DB.prepare(
+        `INSERT INTO execution_attempts
+         (id, organization_id, execution_job_id, attempt_number, idempotency_key, status)
+         SELECT ?, ?, ?, ?, ?, 'started'
+         WHERE EXISTS (SELECT 1 FROM execution_jobs
+                       WHERE id = ? AND organization_id = ? AND status = 'running'
+                         AND attempt_count = ?)`
+      ).bind(attemptId, job.organization_id, job.id, attemptNumber, idempotencyKey,
+        job.id, job.organization_id, attemptNumber),
+      env.DB.prepare(
+        `INSERT INTO execution_events
+         (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
+         SELECT ?, ?, ?, ?, 'dry_run.started', 'info',
+                'Scheduled retry dry-run started; no AI provider will be called.', ?
+         WHERE EXISTS (SELECT 1 FROM execution_attempts WHERE id = ? AND status = 'started')`
+      ).bind(crypto.randomUUID(), job.organization_id, job.id, job.workflow_run_id,
+        JSON.stringify({ attemptNumber, retryCount: job.retry_count, idempotencyKey, providerRequestSent: false }), attemptId),
+      env.DB.prepare(
+        `UPDATE tasks SET status = 'review', output_json = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?)
+           AND status = 'queued'
+           AND EXISTS (SELECT 1 FROM execution_jobs
+                       WHERE id = ? AND organization_id = ? AND status = 'running')`
+      ).bind(preview, job.workflow_run_id, job.id, job.organization_id),
+      env.DB.prepare(
+        `UPDATE workflow_steps SET status = 'review', result_json = ?
+         WHERE workflow_run_id = ? AND status = 'queued'
+           AND EXISTS (SELECT 1 FROM execution_jobs
+                       WHERE id = ? AND organization_id = ? AND status = 'running')`
+      ).bind(preview, job.workflow_run_id, job.id, job.organization_id),
+      env.DB.prepare(
+        `UPDATE workflow_runs SET status = 'review', finished_at = CURRENT_TIMESTAMP, error_json = NULL
+         WHERE id = ? AND status = 'queued'
+           AND EXISTS (SELECT 1 FROM execution_jobs
+                       WHERE id = ? AND organization_id = ? AND status = 'running')`
+      ).bind(job.workflow_run_id, job.id, job.organization_id),
+      env.DB.prepare(
+        `UPDATE execution_jobs SET status = 'completed', result_json = ?,
+             finished_at = CURRENT_TIMESTAMP, lease_expires_at = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND organization_id = ? AND status = 'running'`
+      ).bind(preview, job.id, job.organization_id),
+      env.DB.prepare(
+        `UPDATE execution_attempts
+         SET status = 'succeeded', result_json = ?, finished_at = CURRENT_TIMESTAMP,
+             duration_ms = MAX(0, CAST((julianday(CURRENT_TIMESTAMP) - julianday(started_at)) * 86400000 AS INTEGER)),
+             retryable = 0, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND organization_id = ? AND status = 'started'
+           AND EXISTS (SELECT 1 FROM execution_jobs
+                       WHERE id = ? AND organization_id = ? AND status = 'completed')`
+      ).bind(preview, attemptId, job.organization_id, job.id, job.organization_id),
+      env.DB.prepare(
+        `INSERT INTO execution_events
+         (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
+         SELECT ?, ?, ?, ?, 'dry_run.completed', 'info',
+                'Scheduled retry dry-run completed; no AI provider was called and no usage was charged.', ?
+         WHERE EXISTS (SELECT 1 FROM execution_attempts
+                       WHERE id = ? AND organization_id = ? AND status = 'succeeded')`
+      ).bind(crypto.randomUUID(), job.organization_id, job.id, job.workflow_run_id,
+        JSON.stringify({ attemptNumber, retryCount: job.retry_count, idempotencyKey, providerRequestSent: false }),
+        attemptId, job.organization_id)
+    ]);
+    if ((batch[0]?.meta?.changes || 0) !== 1 || (batch[1]?.meta?.changes || 0) !== 1) continue;
+  }
+}
+
 async function scheduleDueExecutionRetries(env: Env): Promise<void> {
   const due = await env.DB.prepare(
     `SELECT j.id, j.organization_id, j.workflow_run_id, j.attempt_count,
@@ -1741,6 +1854,7 @@ export default {
   async scheduled(_controller: { scheduledTime: number; cron: string }, env: Env, _ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void> {
     await recoverExpiredExecutions(env);
     await scheduleDueExecutionRetries(env);
+    await executeScheduledDryRunRetries(env);
   }
 } satisfies ExportedHandler<Env> & {
   scheduled(controller: { scheduledTime: number; cron: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void>;

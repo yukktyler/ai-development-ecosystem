@@ -725,7 +725,9 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
         env.DB.prepare("UPDATE tasks SET status = 'queued', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'pending' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
           .bind(workflow.id, jobId),
         env.DB.prepare("UPDATE workflow_steps SET status = 'queued' WHERE workflow_run_id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
-          .bind(workflow.id, jobId)
+          .bind(workflow.id, jobId),
+        env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json) SELECT ?, ?, ?, ?, 'queued', 'info', 'Execution job queued in dry-run mode.', ? WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
+          .bind(crypto.randomUUID(), user.organization_id, jobId, workflow.id, JSON.stringify({ mode: "dry_run" }), jobId)
       ]);
       if ((queued[0]?.meta?.changes || 0) !== 1) return json({ error: "Workflow state changed before it could be queued." }, 409);
     } catch {
@@ -751,6 +753,22 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
        WHERE j.organization_id = ? ORDER BY j.created_at DESC LIMIT 100`
     ).bind(user.organization_id).all();
     return json({ executions: result.results || [] });
+  }
+
+  const logsMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/logs$/i);
+  if (logsMatch && request.method === "GET") {
+    if (user.role !== "owner") return json({ error: "Owner permission required to view execution logs." }, 403);
+    const job = await env.DB.prepare(
+      "SELECT id FROM execution_jobs WHERE id = ? AND organization_id = ?"
+    ).bind(logsMatch[1], user.organization_id).first<{ id: string }>();
+    if (!job) return json({ error: "Execution job not found." }, 404);
+    const result = await env.DB.prepare(
+      `SELECT id, event_type, level, message, metadata_json, created_at
+       FROM execution_events
+       WHERE execution_job_id = ? AND organization_id = ?
+       ORDER BY created_at ASC, rowid ASC LIMIT 200`
+    ).bind(job.id, user.organization_id).all();
+    return json({ success: true, executionId: job.id, events: result.results || [] });
   }
 
   const preflightMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/preflight$/i);
@@ -836,7 +854,9 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       env.DB.prepare("UPDATE workflow_runs SET status = 'review', finished_at = CURRENT_TIMESTAMP, error_json = NULL WHERE id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'running')")
         .bind(job.workflow_run_id, job.id),
       env.DB.prepare("UPDATE execution_jobs SET status = 'completed', result_json = ?, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'running'")
-        .bind(preview, job.id)
+        .bind(preview, job.id),
+      env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json) SELECT ?, ?, ?, ?, 'dry_run.completed', 'info', 'Dry-run completed; no AI provider was called and no usage was charged.', ? WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'completed')")
+        .bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, preview, job.id)
     ]);
     if ((batch[0]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already been claimed or changed." }, 409);
     await audit(env, "execution.dry_run.complete", user.id, "success", user.organization_id, "user");
@@ -858,7 +878,9 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       env.DB.prepare("UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
         .bind(job.workflow_run_id, job.id),
       env.DB.prepare("UPDATE workflow_runs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
-        .bind(job.workflow_run_id, job.id)
+        .bind(job.workflow_run_id, job.id),
+      env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message) SELECT ?, ?, ?, ?, 'cancelled', 'warning', 'Queued execution was cancelled by the Owner.' WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
+        .bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, job.id)
     ]);
     if ((batch[0]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already changed." }, 409);
     await audit(env, "execution.cancel", user.id, "success", user.organization_id, "user");

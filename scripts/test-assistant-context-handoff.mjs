@@ -22,7 +22,8 @@ assert.throws(
   /All direct dependency tasks must succeed/
 );
 assert.throws(() => buildAssistantTaskContext(graph, planId + ":task:99"), /Task does not exist/);
-assert.throws(() => buildAssistantTaskContext(graph, planId + ":task:2", 1000), /context exceeds/);
+const oversizedGraph = { ...graph, tasks: graph.tasks.map(task => task.order === 1 ? { ...task, result: "x".repeat(1200) } : task) };
+assert.throws(() => buildAssistantTaskContext(oversizedGraph, planId + ":task:2", 1000), /context exceeds/);
 
 const source = readFileSync("src/index.ts", "utf8");
 for (const token of [

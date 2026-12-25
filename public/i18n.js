@@ -265,7 +265,7 @@
       "No history data for this period.": "មិនមានទិន្នន័យប្រវត្តិសម្រាប់រយៈពេលនេះទេ។",
       "Completed · Failed (bar lengths use daily total)": "បានបញ្ចប់ · បរាជ័យ (ប្រវែងរបារផ្អែកលើចំនួនសរុបប្រចាំថ្ងៃ)",
       "Daily execution trend chart": "ក្រាហ្វនិន្នាការ Execution ប្រចាំថ្ងៃ",
-      "Duration:": "រយៈពេល៖"
+      "Duration:": "រយៈពេល៖",
       "Export CSV": "នាំចេញ CSV",
       "Owner only · up to 1,000 rows": "Owner ប៉ុណ្ណោះ · រហូតដល់ 1,000 ជួរ",
       "Filtered · latest 200": "បានត្រង · 200 ចុងក្រោយ",
@@ -536,7 +536,7 @@
       "No history data for this period.": "此时间范围内没有历史数据。",
       "Completed · Failed (bar lengths use daily total)": "已完成 · 失败（条形长度按每日总数显示）",
       "Daily execution trend chart": "每日执行趋势图",
-      "Duration:": "耗时："
+      "Duration:": "耗时：",
       "Export CSV": "导出 CSV",
       "Owner only · up to 1,000 rows": "仅所有者 · 最多 1,000 行",
       "Filtered · latest 200": "已筛选 · 最近 200 条",

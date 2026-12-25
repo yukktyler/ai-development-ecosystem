@@ -1807,6 +1807,58 @@ $("security-member-form").addEventListener("submit", async (event) => {
 
 let assistantConversationId = null;
 
+function renderAssistantTaskPlan(plan) {
+  const tasks = plan?.orchestration?.tasks;
+  if (!Array.isArray(tasks) || !tasks.length) return null;
+  const section = document.createElement("section");
+  section.className = "assistant-task-plan";
+  const heading = document.createElement("div");
+  heading.className = "assistant-task-plan-heading";
+  const title = document.createElement("strong");
+  title.textContent = "Specialist workflow";
+  const state = document.createElement("span");
+  state.textContent = "Execution paused";
+  heading.append(title, state);
+  section.append(heading);
+  const list = document.createElement("ol");
+  list.className = "assistant-task-list";
+  for (const task of tasks) {
+    const item = document.createElement("li");
+    item.className = "assistant-task-item";
+    const top = document.createElement("div");
+    top.className = "assistant-task-item-top";
+    const number = document.createElement("span");
+    number.className = "assistant-task-number";
+    number.textContent = "Step " + String(task.order);
+    const specialist = document.createElement("strong");
+    specialist.textContent = String(task.specialist || "Specialist");
+    const status = document.createElement("span");
+    status.className = "assistant-task-status";
+    status.textContent = String(task.status || "blocked");
+    top.append(number, specialist, status);
+    const objective = document.createElement("p");
+    objective.className = "assistant-task-objective";
+    objective.textContent = String(task.objective || "");
+    const deliverable = document.createElement("p");
+    deliverable.className = "assistant-task-deliverable";
+    deliverable.textContent = "Deliverable: " + String(task.deliverable || "");
+    item.append(top, objective, deliverable);
+    if (Array.isArray(task.dependsOn) && task.dependsOn.length) {
+      const dependencies = document.createElement("p");
+      dependencies.className = "assistant-task-dependencies";
+      dependencies.textContent = "Depends on: " + task.dependsOn.length + " previous task(s)";
+      item.append(dependencies);
+    }
+    list.append(item);
+  }
+  section.append(list);
+  const note = document.createElement("p");
+  note.className = "assistant-task-plan-note";
+  note.textContent = "This is the saved execution plan, not completed AI work.";
+  section.append(note);
+  return section;
+}
+
 function renderAssistantMessages(messages) {
   const root = $("assistant-messages");
   root.replaceChildren();
@@ -1825,6 +1877,10 @@ function renderAssistantMessages(messages) {
     const content = document.createElement("p");
     content.textContent = message.content;
     item.append(role, content);
+    if (message.role !== "user" && message.plan) {
+      const taskPlan = renderAssistantTaskPlan(message.plan);
+      if (taskPlan) item.append(taskPlan);
+    }
     if (message.status === "blocked") {
       const state = document.createElement("span");
       state.className = "assistant-blocked-label";

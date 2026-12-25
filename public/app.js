@@ -37,6 +37,7 @@ function showWorkspace(user) {
   $("foundation").classList.add("hidden");
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
   $("user-handle").textContent = `@${user.username}`;
+  $("open-security").hidden = !["owner", "admin"].includes(user.role);
 }
 
 function showLogin() {

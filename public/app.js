@@ -193,7 +193,7 @@ function renderSecurity(data) {
     });
     const revoke = securityNode("button", "small-button secondary", "Revoke sessions");
     revoke.type = "button";
-    revoke.disabled = protectedTarget;
+    revoke.disabled = protectedTarget || self;
     revoke.addEventListener("click", async () => {
       if (!confirm("Revoke all sessions for @" + member.username + "?")) return;
       revoke.disabled = true;

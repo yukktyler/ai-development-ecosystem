@@ -190,6 +190,13 @@
             <div class="section-heading"><h3 id="execution-queue-title">Execution queue</h3><span id="execution-count" class="hint">0 jobs</span></div>
             <p class="hint">Dry-run preview only: tasks are not actually executed and no provider is called.</p>
             <p class="hint">Owner-only preflight checks approval, provider connection, model catalog, budget and concurrency. Live execution remains disabled.</p>
+            <form id="execution-filters" class="execution-filters" role="search">
+              <div class="field"><label for="execution-days">History period</label><select id="execution-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+              <div class="field"><label for="execution-status">Status</label><select id="execution-status"><option value="all">All statuses</option><option value="queued">Queued</option><option value="running">Running</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select></div>
+              <div class="field"><label for="execution-project">Project</label><select id="execution-project"><option value="">All projects</option></select></div>
+              <div class="field execution-search-field"><label for="execution-search">Search project or workflow</label><input id="execution-search" type="search" maxlength="80" placeholder="Search history" autocomplete="off"></div>
+              <div class="execution-filter-actions"><button id="execution-filter-apply" type="submit" class="primary">Apply filters</button><button id="execution-filter-clear" type="button" class="secondary">Clear</button></div>
+            </form>
             <div id="execution-monitoring" aria-live="polite"></div>
             <section id="execution-analytics" class="execution-analytics hidden" aria-label="Execution analytics"></section>
             <div id="execution-list" class="workflow-list"></div>

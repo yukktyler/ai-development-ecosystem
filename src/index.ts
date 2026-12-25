@@ -16,8 +16,10 @@ type UserRow = {
 };
 
 const SESSION_DAYS = 7;
-const PASSWORD_ITERATIONS = 310_000;
-const DUMMY_PASSWORD_HASH = "pbkdf2$310000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+// Cloudflare Workers WebCrypto rejects PBKDF2 iteration counts above 100,000.
+// Keep new hashes and verification within the runtime-supported ceiling.
+const PASSWORD_ITERATIONS = 100_000;
+const DUMMY_PASSWORD_HASH = "pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const SESSION_COOKIE = "__Host-aide_session";
 
 const json = (data: unknown, status = 200, extraHeaders: HeadersInit = {}): Response => {
@@ -70,7 +72,7 @@ async function passwordHash(password: string): Promise<string> {
 async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [algorithm, iterationsText, saltText, expectedText] = stored.split("$");
   const iterations = Number(iterationsText);
-  if (algorithm !== "pbkdf2" || !Number.isInteger(iterations) || iterations < 100_000 || iterations > 1_000_000 || !saltText || !expectedText) return false;
+  if (algorithm !== "pbkdf2" || !Number.isInteger(iterations) || iterations < 100_000 || iterations > 100_000 || !saltText || !expectedText) return false;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits(
     { name: "PBKDF2", salt: toArrayBuffer(fromBase64url(saltText)), iterations, hash: "SHA-256" },

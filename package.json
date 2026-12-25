@@ -22,7 +22,8 @@
     "test:assistant-execution-engine": "node scripts/test-assistant-execution-engine.mjs && node scripts/check-assistant-execution-engine.mjs",
     "test:workers-ai-adapter": "node --experimental-strip-types scripts/test-workers-ai-adapter.mjs && node scripts/check-workers-ai-adapter.mjs",
     "test:assistant-task-persistence": "node scripts/check-assistant-task-persistence.mjs",
-    "test:assistant-task-ui": "node scripts/check-assistant-task-ui.mjs"
+    "test:assistant-task-ui": "node scripts/check-assistant-task-ui.mjs",
+    "test:assistant-context-handoff": "node scripts/test-assistant-context-handoff.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

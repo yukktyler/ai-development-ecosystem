@@ -770,6 +770,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     ).bind(...bindings).all<Record<string, unknown>>();
     const columns = ["Execution ID","Project","Workflow","Status","Mode","Attempts","Retries","Created at","Started at","Finished at","Latest attempt status","Latest attempt duration ms"];
     const rows = (result.results || []).map(row => [row.id,row.project_name,row.workflow_name,row.status,row.execution_mode,row.attempt_count,row.retry_count,row.created_at,row.started_at,row.finished_at,row.latest_attempt_status,row.latest_attempt_duration_ms]);
+    await audit(env, "execution.export.details", user.id, "success", user.organization_id, "user");
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
     return new Response("\uFEFF" + csv, { status: 200, headers: {
       "Content-Type":"text/csv; charset=utf-8","Content-Disposition":"attachment; filename=\"execution-report-" + days + "d.csv\"",
@@ -1843,7 +1844,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "execution-detail-export-20261225-2345"
+        releaseId: "execution-detail-export-audit-20261225-2355"
       });
     } catch {
       return json({

@@ -22,3 +22,9 @@ export function completeAssistantTask(graph: any, taskId: string, result: string
 export function aggregateAssistantExecution(graph: any): {
   completed: boolean; planId: string; status: string; deliverables: any[]; remainingTaskIds: string[];
 };
+
+export function buildAssistantTaskContext(graph: any, taskId: string, maxContextChars?: number): {
+  taskId: string; order: number; specialist: string; objective: string; deliverable: string;
+  dependencyResults: Array<{ taskId: string; specialist: string; deliverable: string; result: string }>;
+  trustBoundary: string; providerCallAllowed: false;
+};

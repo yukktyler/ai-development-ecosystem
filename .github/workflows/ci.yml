@@ -35,6 +35,8 @@ jobs:
         run: npm run test:ai-execution-safety
       - name: Verify free-model routing plan
         run: npm run test:model-router
+      - name: Verify assistant task planning and persistence
+        run: npm run test:assistant-planner
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
@@ -72,7 +74,7 @@ jobs:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
         run: |
           set -euo pipefail
-          expected_release="central-assistant-chat-foundation-20261226-0010"
+          expected_release="assistant-task-planning-orchestrator-20261226-0014"
           deployed=""
           for attempt in {1..24}; do
             health="$(curl -fsS "$WORKER_URL/api/health" || true)"

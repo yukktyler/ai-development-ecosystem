@@ -777,7 +777,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     const requestedDays = Number(params.get("days") || 30);
     const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
     const windowModifier = String(days);
-    const [summary, retries, projects] = await Promise.all([
+    const [summary, retries, projects, trend] = await Promise.all([
       env.DB.prepare(
         `SELECT COUNT(*) AS total,
                 SUM(CASE WHEN j.status = 'completed' THEN 1 ELSE 0 END) AS completed,
@@ -812,7 +812,15 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
          GROUP BY p.id, p.name
          HAVING COUNT(j.id) > 0
          ORDER BY total DESC, p.name ASC LIMIT 10`
-      ).bind(windowModifier, user.organization_id).all()
+      ).bind(windowModifier, user.organization_id).all(),
+      env.DB.prepare(
+        `SELECT date(created_at) AS day, COUNT(*) AS total,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
+         FROM execution_jobs
+         WHERE organization_id = ? AND created_at >= datetime('now', '-' || ? || ' days')
+         GROUP BY date(created_at) ORDER BY day ASC LIMIT 90`
+      ).bind(user.organization_id, windowModifier).all()
     ]);
     const retryTotal = Number(retries?.total || 0);
     const retrySucceeded = Number(retries?.succeeded || 0);
@@ -831,12 +839,34 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
         retrySuccessRate: retryTotal ? Math.round((retrySucceeded / retryTotal) * 100) : null
       },
       projects: projects.results || [],
+      trend: trend.results || [],
       providerRequestsSent: 0,
       usageCharged: false
     });
   }
 
   if (path === "/api/executions" && request.method === "GET") {
+    const params = new URL(request.url).searchParams;
+    const requestedDays = Number(params.get("days") || 30);
+    const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
+    const status = params.get("status") || "all";
+    const allowedStatuses = ["queued", "running", "completed", "failed", "cancelled"];
+    const projectId = params.get("projectId") || "";
+    const search = (params.get("q") || "").trim().slice(0, 80);
+    const conditions = ["j.organization_id = ?", "j.created_at >= datetime('now', '-' || ? || ' days')"];
+    const bindings: Array<string | number> = [user.organization_id, String(days)];
+    if (allowedStatuses.includes(status)) {
+      conditions.push("j.status = ?");
+      bindings.push(status);
+    }
+    if (/^[0-9a-f-]{36}$/i.test(projectId)) {
+      conditions.push("j.project_id = ?");
+      bindings.push(projectId);
+    }
+    if (search) {
+      conditions.push("(p.name LIKE ? OR w.workflow_type LIKE ?)");
+      bindings.push(`%${search}%`, `%${search}%`);
+    }
     const result = await env.DB.prepare(
       `SELECT j.id, j.project_id, j.workflow_run_id, j.status, j.execution_mode,
               j.attempt_count, j.retry_count, j.max_attempts, j.timeout_seconds,
@@ -845,9 +875,10 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
               p.name AS project_name, w.workflow_type AS workflow_name
        FROM execution_jobs j JOIN projects p ON p.id = j.project_id
        JOIN workflow_runs w ON w.id = j.workflow_run_id
-       WHERE j.organization_id = ? ORDER BY j.created_at DESC LIMIT 100`
-    ).bind(user.organization_id).all();
-    return json({ executions: result.results || [] });
+       WHERE ${conditions.join(" AND ")}
+       ORDER BY j.created_at DESC LIMIT 100`
+    ).bind(...bindings).all();
+    return json({ executions: result.results || [], filters: { days, status, projectId, q: search } });
   }
 
   const logsMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/logs$/i);

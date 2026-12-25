@@ -72,4 +72,5 @@ assert.match(firstContext.trustBoundary, /untrusted reference data/);
 assert.throws(() => buildAssistantTaskContext(original, original.tasks[1].taskId), /dependency tasks must succeed/);
 assert.throws(() => buildAssistantTaskContext(state, "missing-task"), /does not exist/);
 assert.throws(() => buildAssistantTaskContext(state, state.tasks[1].taskId, 1000), /size limit/);
-\nconsole.log("✓ Execution state machine enforces approval, free-model allowlist, dependency context handoff, and result aggregation.");
+
+console.log("✓ Execution state machine enforces approval, free-model allowlist, dependency context handoff, and result aggregation.");

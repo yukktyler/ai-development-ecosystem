@@ -496,7 +496,15 @@
       [/^Created @(.+)\. Share the temporary password securely; it is not shown again\.$/, name => current === "km" ? `បានបង្កើត @${name}។ សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនបង្ហាញម្តងទៀតទេ។` : `已创建 @${name}。请安全地分享临时密码；该密码不会再次显示。`],
       [/^Revoked (\d+) session\(s\)\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
       [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`],
-      [/^Step (\d+)$/, number => current === "km" ? `ជំហាន ${number}` : `步骤 ${number}`]
+      [/^Step (\d+)$/, number => current === "km" ? `ជំហាន ${number}` : `步骤 ${number}`],
+      [/^Attempt #(\d+)$/, number => current === "km" ? `ការព្យាយាមលើកទី ${number}` : `第 ${number} 次尝试`],
+      [/^Started: (.+) · Finished: (.+)$/, (started, finished) => current === "km" ? `ចាប់ផ្តើម៖ ${started} · បញ្ចប់៖ ${finished}` : `开始：${started} · 结束：${finished}`],
+      [/^(started|succeeded|failed|cancelled)$/, status => {
+        const labels = current === "km"
+          ? { started: "កំពុងចាប់ផ្តើម", succeeded: "ជោគជ័យ", failed: "បរាជ័យ", cancelled: "បានបោះបង់" }
+          : { started: "已开始", succeeded: "成功", failed: "失败", cancelled: "已取消" };
+        return labels[status];
+      }]
     ];
     for (const [pattern, render] of patterns) {
       const match = key.match(pattern);

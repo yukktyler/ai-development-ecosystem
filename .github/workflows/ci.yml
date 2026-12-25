@@ -41,7 +41,9 @@ jobs:
         run: npm run test:assistant-orchestrator
       - name: Verify assistant execution engine safety and state machine
         run: npm run test:assistant-execution-engine
-      - name: Verify specialist context handoff\n        run: npm run test:assistant-execution-engine\n      - name: Verify Workers AI adapter and quota preflight safety
+      - name: Verify specialist context handoff
+        run: npm run test:assistant-execution-engine
+      - name: Verify Workers AI adapter and quota preflight safety
         run: npm run test:workers-ai-adapter
       - name: Verify durable assistant task persistence
         run: npm run test:assistant-task-persistence
@@ -53,12 +55,14 @@ jobs:
           root_headers=""
           for attempt in {1..12}; do
             root_headers="$(curl -sS -D - -o /dev/null "$WORKER_URL/" || true)"
-            if printf '%s\n' "$root_headers" | grep -qi '^content-security-policy:'; then
+            if printf '%s
+' "$root_headers" | grep -qi '^content-security-policy:'; then
               break
             fi
             sleep 5
           done
-          printf '%s\n' "$root_headers" | grep -qi '^content-security-policy:'
+          printf '%s
+' "$root_headers" | grep -qi '^content-security-policy:'
           health="$(curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "$WORKER_URL/api/health")"
           node -e 'const d=JSON.parse(process.argv[1]); if(d.status!=="ok" || d.database!=="connected") process.exit(1)' "$health"
           auth=""

@@ -62,6 +62,38 @@
           <p id="user-handle"></p>
           <div class="actions"><button id="logout" class="secondary" type="button">Sign out</button></div>
         </div>
+        <section id="assistant-workspace" class="panel assistant-workspace" aria-labelledby="assistant-title">
+          <div class="assistant-heading">
+            <div>
+              <div class="eyebrow" data-i18n="One assistant · many AI specialists">One assistant · many AI specialists</div>
+              <h2 id="assistant-title" data-i18n="What should I work on?">What should I work on?</h2>
+              <p data-i18n="Describe the outcome you need. Your requests stay in this workspace.">Describe the outcome you need. Your requests stay in this workspace.</p>
+            </div>
+            <button id="assistant-new" class="secondary" type="button" data-i18n="New conversation">New conversation</button>
+          </div>
+          <div class="assistant-safety" role="status">
+            <strong data-i18n="AI execution is paused">AI execution is paused</strong>
+            <span data-i18n="Messages are saved, but no AI model is called and no credits are used until a free-only route is explicitly approved.">Messages are saved, but no AI model is called and no credits are used until a free-only route is explicitly approved.</span>
+          </div>
+          <div class="assistant-layout">
+            <aside class="assistant-history" aria-label="Conversation history">
+              <h3 data-i18n="Recent conversations">Recent conversations</h3>
+              <div id="assistant-conversation-list" class="assistant-conversation-list"></div>
+            </aside>
+            <div class="assistant-chat">
+              <div id="assistant-messages" class="assistant-messages" aria-live="polite">
+                <div class="assistant-empty" data-i18n="Start by describing a task you want completed.">Start by describing a task you want completed.</div>
+              </div>
+              <form id="assistant-form" class="assistant-composer">
+                <label class="sr-only" for="assistant-input" data-i18n="Your request">Your request</label>
+                <textarea id="assistant-input" rows="2" maxlength="12000" placeholder="Tell the assistant what you need…" data-i18n-placeholder="Tell the assistant what you need…" required></textarea>
+                <button id="assistant-send" type="submit" data-i18n="Send request">Send request</button>
+              </form>
+              <p class="assistant-footnote" data-i18n="You stay in control. External actions and paid usage will always require explicit approval.">You stay in control. External actions and paid usage will always require explicit approval.</p>
+            </div>
+          </div>
+          <div id="assistant-message" class="message" role="status" aria-live="polite"></div>
+        </section>
         <div class="grid" aria-label="Workspace modules">
           <article><h3>AI Provider Center</h3><p>Manage supported AI providers and encrypted credentials. No provider calls run until you choose a model and approve usage.</p><div class="actions"><button id="open-providers" type="button">Open Provider Center</button></div></article>
           <article><h3>Projects & Code</h3><p>Create workspaces, link repositories, and track tasks, artifacts, and workflow runs.</p><div class="actions"><button id="open-projects" type="button">Open Projects</button></div></article>

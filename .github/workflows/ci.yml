@@ -61,11 +61,12 @@ jobs:
             test "$endpoint_status" = "401"
           done
       - name: Verify deployed release and protected endpoints
+        if: github.event_name == 'push'
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
         run: |
           set -euo pipefail
-          expected_release="execution-detail-export-audit-20261225-2355"
+          expected_release="central-assistant-chat-foundation-20261226-0010"
           deployed=""
           for attempt in {1..24}; do
             health="$(curl -fsS "$WORKER_URL/api/health" || true)"
@@ -78,7 +79,7 @@ jobs:
           test "$deployed" = "yes"
           auth="$(curl -fsS "$WORKER_URL/api/auth/status")"
           node -e 'const d=JSON.parse(process.argv[1]); if(d.bootstrapConfigured!==true || d.credentialEncryptionConfigured!==true || typeof d.initialized!=="boolean") process.exit(1)' "$auth"
-          for endpoint in /api/auth/me /api/providers /api/providers/models /api/providers/credentials /api/usage/policy /api/projects /api/workflows /api/executions /api/executions/export /api/executions/00000000-0000-0000-0000-000000000000/export /api/executions/monitoring /api/executions/analytics /api/security /api/security/audit /api/security/timeline; do
+          for endpoint in /api/auth/me /api/assistant/conversations /api/assistant/messages /api/assistant/conversations/00000000-0000-0000-0000-000000000000/messages /api/providers /api/providers/models /api/providers/credentials /api/usage/policy /api/projects /api/workflows /api/executions /api/executions/export /api/executions/00000000-0000-0000-0000-000000000000/export /api/executions/monitoring /api/executions/analytics /api/security /api/security/audit /api/security/timeline; do
             endpoint_status="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL$endpoint")"
             test "$endpoint_status" = "401"
           done

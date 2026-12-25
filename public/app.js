@@ -1012,16 +1012,70 @@ function renderExecutionAnalytics(data) {
   scope.className = "hint";
   scope.textContent = "Dry-run analytics only · Provider requests: 0 · Usage charged: No";
   panel.append(heading, metrics, retry, scope);
+
+  const trend = Array.isArray(data.trend) ? data.trend : [];
+  const chartTitle = document.createElement("h4");
+  chartTitle.textContent = "Execution trend";
+  panel.append(chartTitle);
+  if (!trend.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No history data for this period.";
+    panel.append(empty);
+  } else {
+    const chart = document.createElement("div");
+    chart.className = "execution-trend-chart";
+    chart.setAttribute("role", "img");
+    chart.setAttribute("aria-label", "Daily execution trend chart");
+    const max = Math.max(1, ...trend.map(day => Number(day.total || 0)));
+    for (const day of trend) {
+      const item = document.createElement("div");
+      item.className = "execution-trend-item";
+      const label = document.createElement("span");
+      label.className = "execution-trend-date";
+      label.textContent = String(day.day || "").slice(5);
+      const track = document.createElement("div");
+      track.className = "execution-trend-track";
+      const done = document.createElement("span");
+      done.className = "execution-trend-completed";
+      done.style.width = (Number(day.completed || 0) / max * 100) + "%";
+      const bad = document.createElement("span");
+      bad.className = "execution-trend-failed";
+      bad.style.width = (Number(day.failed || 0) / max * 100) + "%";
+      track.append(done, bad);
+      const count = document.createElement("span");
+      count.className = "execution-trend-count";
+      count.textContent = String(day.total || 0);
+      item.append(label, track, count);
+      chart.append(item);
+    }
+    panel.append(chart);
+    const legend = document.createElement("p");
+    legend.className = "hint";
+    legend.textContent = "Completed · Failed (bar lengths use daily total)";
+    panel.append(legend);
+  }
+
   const projects = Array.isArray(data.projects) ? data.projects : [];
   if (projects.length) {
     const title = document.createElement("h4");
     title.textContent = "Performance by project";
     panel.append(title);
+    const maxProject = Math.max(1, ...projects.map(project => Number(project.total || 0)));
     for (const project of projects) {
-      const row = document.createElement("p");
-      row.className = "hint";
-      row.textContent = String(project.name || "Project") + " · " + Number(project.total || 0) + " jobs · " +
-        Number(project.completed || 0) + " completed · " + Number(project.failed || 0) + " failed";
+      const row = document.createElement("div");
+      row.className = "execution-project-chart-row";
+      const name = document.createElement("strong");
+      name.textContent = String(project.name || "Project");
+      const count = document.createElement("span");
+      count.className = "hint";
+      count.textContent = Number(project.total || 0) + " jobs · " + Number(project.completed || 0) + " completed · " + Number(project.failed || 0) + " failed";
+      const track = document.createElement("div");
+      track.className = "execution-project-track";
+      const bar = document.createElement("span");
+      bar.style.width = (Number(project.total || 0) / maxProject * 100) + "%";
+      track.append(bar);
+      row.append(name, count, track);
       panel.append(row);
     }
   }
@@ -1135,6 +1189,12 @@ function renderExecutionQueue(executions, monitoring) {
               const finished = attempt.finished_at ? String(attempt.finished_at) : "—";
               attemptTime.textContent = "Started: " + started + " · Finished: " + finished;
               attemptRow.append(attemptTime);
+              if (attempt.duration_ms !== null && attempt.duration_ms !== undefined) {
+                const duration = document.createElement("p");
+                duration.className = "hint";
+                duration.textContent = "Duration: " + Number(attempt.duration_ms) + " ms";
+                attemptRow.append(duration);
+              }
               if (attempt.error_json) {
                 const errorDetails = document.createElement("details");
                 const errorSummary = document.createElement("summary");
@@ -1293,19 +1353,50 @@ function renderExecutionQueue(executions, monitoring) {
   }
 }
 
-async function loadWorkflows() {
-  const analyticsRequest = activeUser?.role === "owner" ? api("/api/executions/analytics?days=30") : Promise.resolve(null);
-  const [workflowData, projectData, agentData, executionData, monitoringData, analyticsData] = await Promise.all([
-    api("/api/workflows"),
-    api("/api/projects"),
-    api("/api/agents"),
-    api("/api/executions"),
+async function loadExecutionQueue() {
+  const days = $("execution-days")?.value || "30";
+  const status = $("execution-status")?.value || "all";
+  const projectId = $("execution-project")?.value || "";
+  const q = $("execution-search")?.value.trim() || "";
+  const params = new URLSearchParams({ days, status });
+  if (projectId) params.set("projectId", projectId);
+  if (q) params.set("q", q);
+  const analyticsRequest = activeUser?.role === "owner"
+    ? api("/api/executions/analytics?days=" + encodeURIComponent(days))
+    : Promise.resolve(null);
+  const [executionData, monitoringData, analyticsData] = await Promise.all([
+    api("/api/executions?" + params.toString()),
     api("/api/executions/monitoring"),
     analyticsRequest
   ]);
-  renderWorkflows(workflowData.workflows || []);
   renderExecutionQueue(executionData.executions || [], monitoringData.monitoring || {});
   renderExecutionAnalytics(analyticsData);
+}
+
+$("execution-filters")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("execution-filter-apply");
+  button.disabled = true;
+  try { await loadExecutionQueue(); }
+  catch (error) { showMessage($("workflows-message"), error.message); }
+  finally { button.disabled = false; }
+});
+$("execution-filter-clear")?.addEventListener("click", async () => {
+  $("execution-days").value = "30";
+  $("execution-status").value = "all";
+  $("execution-project").value = "";
+  $("execution-search").value = "";
+  try { await loadExecutionQueue(); }
+  catch (error) { showMessage($("workflows-message"), error.message); }
+});
+
+async function loadWorkflows() {
+  const [workflowData, projectData, agentData] = await Promise.all([
+    api("/api/workflows"),
+    api("/api/projects"),
+    api("/api/agents")
+  ]);
+  renderWorkflows(workflowData.workflows || []);
   const projects = projectData.projects || [];
   const projectSelect = $("workflow-project");
   const selectedProject = projectSelect.value;
@@ -1318,6 +1409,15 @@ async function loadWorkflows() {
     projectSelect.append(option);
   }
   if (Array.from(projectSelect.options).some(option => option.value === selectedProject)) projectSelect.value = selectedProject;
+  const executionProject = $("execution-project");
+  const selectedExecutionProject = executionProject.value;
+  executionProject.replaceChildren(new Option("All projects", ""));
+  for (const project of projects) {
+    if (project.status === "archived") continue;
+    executionProject.append(new Option(project.name, project.id));
+  }
+  if (Array.from(executionProject.options).some(option => option.value === selectedExecutionProject)) executionProject.value = selectedExecutionProject;
+  await loadExecutionQueue();
   window.workflowAgents = agentData.agents || [];
   const canCreate = ["owner", "admin", "developer"].includes(activeUser?.role);
   for (const control of $("workflow-form").querySelectorAll("input,textarea,select,button")) control.disabled = !canCreate;

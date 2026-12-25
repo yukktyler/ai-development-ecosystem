@@ -935,7 +935,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return handleAgents(request, env, url.pathname);
   }
 
-  if (url.pathname === "/api/usage/policy") {
+  if (url.pathname === "/api/workflows" || url.pathname.startsWith("/api/workflows/")) {\n    return handleWorkflows(request, env, url.pathname);\n  }\n\n  if (url.pathname === "/api/usage/policy") {
     return handleUsagePolicy(request, env);
   }
 

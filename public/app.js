@@ -30,7 +30,7 @@ function showWorkspace(user) {
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
   $("projects-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
   $("hero").classList.add("hidden");
   $("foundation").classList.add("hidden");
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
@@ -42,7 +42,7 @@ function showLogin() {
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
   $("projects-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
   $("hero").classList.remove("hidden");
   $("foundation").classList.remove("hidden");
   setupPanel.classList.add("hidden");
@@ -246,11 +246,11 @@ async function loadProviderCenter() {
 $("open-providers").addEventListener("click", async () => {
   $("dashboard").classList.remove("hidden");
   $("dashboard-home").classList.add("hidden");
-  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
   $("provider-center").classList.remove("hidden");
   $("usage-center").classList.add("hidden");
   $("projects-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
   showMessage($("provider-message"), "Loading providers…");
   try {
     await loadProviderCenter();
@@ -386,7 +386,7 @@ $("open-projects").addEventListener("click", async () => {
   $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
   $("projects-center").classList.remove("hidden");
   showMessage($("projects-message"), "Loading projects…");
   try {
@@ -399,7 +399,7 @@ $("open-projects").addEventListener("click", async () => {
 
 $("projects-back").addEventListener("click", () => {
   $("projects-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
   $("dashboard-home").classList.remove("hidden");
 });
 
@@ -460,8 +460,8 @@ $("open-usage").addEventListener("click", async () => {
   $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.add("hidden");
   $("projects-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
   $("usage-center").classList.remove("hidden");
   showMessage($("usage-message"), "Loading usage policy…");
   try {
@@ -607,7 +607,7 @@ $("open-agents").addEventListener("click", async () => {
 });
 
 $("agents-back").addEventListener("click", () => {
-  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("workflows-center").classList.add("hidden");
   $("dashboard-home").classList.remove("hidden");
 });
 
@@ -632,6 +632,245 @@ $("agent-form").addEventListener("submit", async (event) => {
     showMessage($("agents-message"), error.message);
   } finally {
     submit.disabled = !["owner", "admin"].includes(activeUser?.role);
+  }
+});
+
+
+function addWorkflowStepRow(step) {
+  const row = document.createElement("div");
+  row.className = "workflow-step-row";
+  const heading = document.createElement("div");
+  heading.className = "workflow-step-heading";
+  const label = document.createElement("strong");
+  label.textContent = "Step " + ($("workflow-step-editor").children.length + 1);
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "secondary small-button";
+  remove.textContent = "Remove";
+  remove.addEventListener("click", () => {
+    row.remove();
+    Array.from($("workflow-step-editor").children).forEach((item, index) => {
+      const strong = item.querySelector(".workflow-step-heading strong");
+      if (strong) strong.textContent = "Step " + (index + 1);
+    });
+  });
+  heading.append(label, remove);
+  const titleField = document.createElement("div");
+  titleField.className = "field";
+  const titleLabel = document.createElement("label");
+  titleLabel.textContent = "Task title";
+  const title = document.createElement("input");
+  title.maxLength = 120;
+  title.required = true;
+  title.placeholder = "Describe the task";
+  title.value = step?.title || "";
+  titleLabel.append(title);
+  titleField.append(titleLabel, title);
+  const descriptionField = document.createElement("div");
+  descriptionField.className = "field";
+  const descriptionLabel = document.createElement("label");
+  descriptionLabel.textContent = "Task instructions";
+  const description = document.createElement("textarea");
+  description.rows = 2;
+  description.maxLength = 2000;
+  description.placeholder = "Optional details and acceptance criteria";
+  description.value = step?.description || "";
+  descriptionLabel.append(description);
+  descriptionField.append(descriptionLabel, description);
+  const agentField = document.createElement("div");
+  agentField.className = "field";
+  const agentLabel = document.createElement("label");
+  agentLabel.textContent = "Assign agent (optional)";
+  const agent = document.createElement("select");
+  const unassigned = document.createElement("option");
+  unassigned.value = "";
+  unassigned.textContent = "Unassigned";
+  agent.append(unassigned);
+  for (const item of window.workflowAgents || []) {
+    if (item.status === "disabled") continue;
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = item.name + " · " + (item.department || "agent");
+    agent.append(option);
+  }
+  agent.value = step?.agentId || "";
+  agentLabel.append(agent);
+  agentField.append(agentLabel, agent);
+  row.append(heading, titleField, descriptionField, agentField);
+  $("workflow-step-editor").append(row);
+}
+
+function renderWorkflows(workflows) {
+  const list = $("workflow-list");
+  list.replaceChildren();
+  $("workflow-count").textContent = workflows.length + (workflows.length === 1 ? " workflow" : " workflows");
+  if (!workflows.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No workflow plans yet. Create a plan and submit it for Owner approval.";
+    list.append(empty);
+    return;
+  }
+  for (const workflow of workflows) {
+    const card = document.createElement("article");
+    card.className = "workflow-item";
+    const header = document.createElement("div");
+    header.className = "workflow-item-heading";
+    const identity = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = workflow.name;
+    const project = document.createElement("span");
+    project.className = "provider-meta";
+    project.textContent = workflow.project_name + " · " + Number(workflow.step_count || 0) + " steps";
+    identity.append(title, project);
+    const status = document.createElement("span");
+    status.className = "workflow-status status-" + workflow.status;
+    status.textContent = String(workflow.status).replaceAll("_", " ");
+    header.append(identity, status);
+    const detail = document.createElement("div");
+    detail.className = "workflow-detail hidden";
+    const footer = document.createElement("div");
+    footer.className = "workflow-item-footer";
+    const view = document.createElement("button");
+    view.type = "button";
+    view.className = "secondary small-button";
+    view.textContent = "View steps";
+    view.addEventListener("click", async () => {
+      view.disabled = true;
+      try {
+        const data = await api("/api/workflows/" + encodeURIComponent(workflow.id));
+        detail.replaceChildren();
+        for (const step of data.steps || []) {
+          const line = document.createElement("div");
+          line.className = "workflow-detail-step";
+          const name = document.createElement("strong");
+          name.textContent = step.title || step.step_name;
+          const meta = document.createElement("span");
+          meta.textContent = (step.agent_name ? step.agent_name + " · " : "") + step.status;
+          const description = document.createElement("p");
+          description.textContent = step.description || "No additional instructions.";
+          line.append(name, meta, description);
+          detail.append(line);
+        }
+        detail.classList.toggle("hidden");
+        view.textContent = detail.classList.contains("hidden") ? "View steps" : "Hide steps";
+      } catch (error) {
+        showMessage($("workflows-message"), error.message);
+      } finally {
+        view.disabled = false;
+      }
+    });
+    footer.append(view);
+    if (workflow.status === "pending_approval" && ["owner", "admin"].includes(activeUser?.role)) {
+      for (const decision of ["approved", "rejected"]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = decision === "approved" ? "small-button" : "secondary small-button";
+        button.textContent = decision === "approved" ? "Approve plan" : "Reject";
+        button.addEventListener("click", async () => {
+          if (decision === "rejected" && !window.confirm("Reject this workflow plan? Its pending tasks will be cancelled.")) return;
+          button.disabled = true;
+          try {
+            await api("/api/workflows/" + encodeURIComponent(workflow.id) + "/decision", {
+              method: "POST", body: JSON.stringify({ decision })
+            });
+            showMessage($("workflows-message"), "Workflow " + decision + ". No AI execution was started.");
+            await loadWorkflows();
+          } catch (error) {
+            showMessage($("workflows-message"), error.message);
+            button.disabled = false;
+          }
+        });
+        footer.append(button);
+      }
+    }
+    card.append(header, detail, footer);
+    list.append(card);
+  }
+}
+
+async function loadWorkflows() {
+  const [workflowData, projectData, agentData] = await Promise.all([
+    api("/api/workflows"),
+    api("/api/projects"),
+    api("/api/agents")
+  ]);
+  renderWorkflows(workflowData.workflows || []);
+  const projects = projectData.projects || [];
+  const projectSelect = $("workflow-project");
+  const selectedProject = projectSelect.value;
+  projectSelect.replaceChildren();
+  for (const project of projects) {
+    if (project.status === "archived") continue;
+    const option = document.createElement("option");
+    option.value = project.id;
+    option.textContent = project.name;
+    projectSelect.append(option);
+  }
+  if (Array.from(projectSelect.options).some(option => option.value === selectedProject)) projectSelect.value = selectedProject;
+  window.workflowAgents = agentData.agents || [];
+  const canCreate = ["owner", "admin", "developer"].includes(activeUser?.role);
+  for (const control of $("workflow-form").querySelectorAll("input,textarea,select,button")) control.disabled = !canCreate;
+  if (!canCreate) showMessage($("workflows-message"), "Read-only: your role cannot create workflow plans.");
+}
+
+$("open-workflows").addEventListener("click", async () => {
+  $("dashboard").classList.remove("hidden");
+  $("dashboard-home").classList.add("hidden");
+  for (const id of ["provider-center", "projects-center", "agents-center", "usage-center"]) $(id).classList.add("hidden");
+  $("workflows-center").classList.remove("hidden");
+  showMessage($("workflows-message"), "Loading workflow plans…");
+  try {
+    await loadWorkflows();
+    if (["owner", "admin", "developer"].includes(activeUser?.role)) {
+      if (!$("workflow-step-editor").children.length) addWorkflowStepRow();
+      showMessage($("workflows-message"), "Plans are approval-gated. Approval does not start AI or execute tasks.");
+    }
+  } catch (error) {
+    showMessage($("workflows-message"), error.message);
+  }
+});
+
+$("workflows-back").addEventListener("click", () => {
+  $("workflows-center").classList.add("hidden");
+  $("dashboard-home").classList.remove("hidden");
+});
+
+$("add-workflow-step").addEventListener("click", () => {
+  if ($("workflow-step-editor").children.length >= 12) {
+    showMessage($("workflows-message"), "A workflow can contain at most 12 steps.");
+    return;
+  }
+  addWorkflowStepRow();
+});
+
+$("workflow-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = $("create-workflow");
+  submit.disabled = true;
+  const steps = Array.from($("workflow-step-editor").children).map(row => ({
+    title: row.querySelector("input").value,
+    description: row.querySelector("textarea").value,
+    agentId: row.querySelector("select").value || null
+  }));
+  try {
+    await api("/api/workflows", {
+      method: "POST",
+      body: JSON.stringify({
+        projectId: $("workflow-project").value,
+        name: $("workflow-name").value,
+        steps
+      })
+    });
+    $("workflow-form").reset();
+    $("workflow-step-editor").replaceChildren();
+    addWorkflowStepRow();
+    await loadWorkflows();
+    showMessage($("workflows-message"), "Workflow submitted for Owner approval. Tasks are pending and no AI execution was started.");
+  } catch (error) {
+    showMessage($("workflows-message"), error.message);
+  } finally {
+    submit.disabled = !["owner", "admin", "developer"].includes(activeUser?.role);
   }
 });
 

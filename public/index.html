@@ -65,7 +65,7 @@
           <article><h3>AI Provider Center</h3><p>Manage supported AI providers and encrypted credentials. No provider calls run until you choose a model and approve usage.</p><div class="actions"><button id="open-providers" type="button">Open Provider Center</button></div></article>
           <article><h3>Projects & Code</h3><p>Create workspaces, link repositories, and track tasks, artifacts, and workflow runs.</p><div class="actions"><button id="open-projects" type="button">Open Projects</button></div></article>
           <article><h3>Agent Departments</h3><p>Manage organization-scoped agent profiles across research, architecture, coding, QA, security, and deployment. Profiles do not execute AI.</p><div class="actions"><button id="open-agents" type="button">Open Agent Departments</button></div></article>
-          <article><h3>Autonomous Workflows</h3><p>Run checkpointed workflows with retries, approvals, and execution history.</p></article>
+          <article><h3>Autonomous Workflows</h3><p>Design task plans, assign agents, and require Owner approval before any future execution.</p><div class="actions"><button id="open-workflows" type="button">Open Workflows</button></div></article>
           <article><h3>Security & Access</h3><p>Manage roles, sessions, audit history, and production approval gates.</p></article>
           <article><h3>Usage & Budget</h3><p>Set default-deny AI execution, approvals, and monthly/daily spending limits.</p><div class="actions"><button id="open-usage" type="button">Open Usage & Budget</button></div></article>
         </div>
@@ -170,6 +170,35 @@
                 <div class="field"><label for="agent-description">Role description</label><textarea id="agent-description" rows="4" maxlength="1000" placeholder="Describe this agent's responsibilities and boundaries."></textarea></div>
                 <p class="hint">New profiles start idle. Activation only changes profile status; it does not run an AI model.</p>
                 <div class="actions"><button id="create-agent" type="submit">Create agent profile</button></div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <section id="workflows-center" class="panel hidden" aria-labelledby="workflows-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Automation · Approval-first</div>
+              <h2 id="workflows-center-title">Autonomous Workflows</h2>
+              <p>Design task sequences, assign your agents, and submit the plan for Owner approval. Approval records the decision only; it never starts AI execution.</p>
+            </div>
+            <button id="workflows-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="workflows-message" class="message" role="status" aria-live="polite"></div>
+          <div class="workflow-layout">
+            <div>
+              <div class="section-heading"><h3>Workflow plans</h3><span id="workflow-count" class="hint">0 workflows</span></div>
+              <div id="workflow-list" class="workflow-list"></div>
+            </div>
+            <div class="provider-form-panel">
+              <h3>Create a workflow plan</h3>
+              <form id="workflow-form">
+                <div class="field"><label for="workflow-project">Project</label><select id="workflow-project" required></select></div>
+                <div class="field"><label for="workflow-name">Workflow name</label><input id="workflow-name" maxlength="100" placeholder="e.g. Website release checklist" required /></div>
+                <div class="section-heading"><h3>Steps</h3><button id="add-workflow-step" class="secondary small-button" type="button">Add step</button></div>
+                <div id="workflow-step-editor" class="workflow-step-editor"></div>
+                <p class="hint">Each step creates a pending task. Optional agent assignment is restricted to your organization. Nothing is queued or executed.</p>
+                <div class="actions"><button id="create-workflow" type="submit">Submit for approval</button></div>
               </form>
             </div>
           </div>

@@ -107,8 +107,8 @@ for (const code of supported.filter(code => code !== "en")) {
   console.log("✓ " + code + ": " + dictionaries.get(code).size + " unique translations; " + allUiStrings.length + " static HTML/app strings covered");
 }
 // Enforce the project-wide prohibition, not only the currently rendered UI.
-const trackedFiles = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\\0").filter(Boolean);
-const thaiScriptPattern = /[\\u0E00-\\u0E7F]/u;
+const trackedFiles = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
+const thaiScriptPattern = /[\u0E00-\u0E7F]/u;
 const utf8Decoder = new TextDecoder("utf-8", { fatal: true });
 const thaiFiles = trackedFiles.filter(path => {
   if (!existsSync(path)) return false;

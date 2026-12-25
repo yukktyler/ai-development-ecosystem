@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "db:apply:local": "wrangler d1 migrations apply ai-development-ecosystem --local",
     "db:apply:remote": "wrangler d1 migrations apply ai-development-ecosystem --remote",
-    "cf:types": "wrangler types"
+    "cf:types": "wrangler types",
+    "test:i18n": "node scripts/check-i18n.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

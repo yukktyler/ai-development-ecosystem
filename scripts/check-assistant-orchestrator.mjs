@@ -24,7 +24,7 @@ for (const required of [
 ]) {
   if (!handler.includes(required)) throw new Error("Assistant API is not persisting the orchestration graph: " + required);
 }
-if (packageJson.scripts?.["test:assistant-orchestrator"] !== "node scripts/check-assistant-orchestrator.mjs") {
+if (packageJson.scripts?.["test:assistant-orchestrator"] !== "node scripts/test-assistant-orchestrator.mjs && node scripts/check-assistant-orchestrator.mjs") {
   throw new Error("Missing assistant orchestrator test script.");
 }
 if (!workflow.includes("npm run test:assistant-orchestrator")) {

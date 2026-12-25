@@ -1822,7 +1822,7 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     const body = await readJson(request);
     const content = typeof body?.content === "string" ? body.content.trim() : "";
     const conversationId = typeof body?.conversationId === "string" ? body.conversationId : "";
-    if (!content || content.length > 12000 || /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(content)) {
+    if (!content || content.length > 12000 || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(content)) {
       return json({ error: "Enter a message between 1 and 12,000 characters." }, 400);
     }
 
@@ -1841,7 +1841,7 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       currentConversationId = crypto.randomUUID();
       await env.DB.prepare(
         "INSERT INTO assistant_conversations (id, organization_id, created_by, title) VALUES (?, ?, ?, ?)"
-      ).bind(currentConversationId, user.organization_id, user.id, content.replace(/\\s+/g, " ").slice(0, 72)).run();
+      ).bind(currentConversationId, user.organization_id, user.id, content.replace(/\s+/g, " ").slice(0, 72)).run();
     }
 
     const userMessageId = crypto.randomUUID();
@@ -1870,7 +1870,7 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     }, 201);
   }
 
-  const messagesMatch = path.match(/^\\/api\\/assistant\\/conversations\\/([0-9a-f-]{36})\\/messages$/i);
+  const messagesMatch = path.match(/^\/api\\/assistant\/conversations\\/([0-9a-f-]{36})\/messages$/i);
   if (messagesMatch && request.method === "GET") {
     const conversation = await env.DB.prepare(
       "SELECT id FROM assistant_conversations WHERE id = ? AND organization_id = ?"

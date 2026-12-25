@@ -616,6 +616,12 @@
       [/^Dry-run analytics only · Provider requests: 0 · Usage charged: No$/, () => current === "km" ? "ស្ថិតិ Dry-run ប៉ុណ្ណោះ · ការហៅ Provider៖ 0 · មិនគិតថ្លៃ" : "仅 Dry-run 分析 · Provider 请求：0 · 未产生费用"],
       [/^Performance by project$/, () => current === "km" ? "លទ្ធផលតាមគម្រោង" : "按项目查看表现"],
       [/^(.+) · (\d+) jobs · (\d+) completed · (\d+) failed$/, (name, total, completed, failed) => current === "km" ? `${name} · ${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed}` : `${name} · ${total} 个任务 · 已完成 ${completed} · 失败 ${failed}`],
+      [/^Print \/ Save PDF$/, () => current === "km" ? "បោះពុម្ព / រក្សាទុកជា PDF" : "打印 / 保存为 PDF"],
+      [/^Period comparison$/, () => current === "km" ? "ការប្រៀបធៀបរយៈពេល" : "周期对比"],
+      [/^Previous (\d+) days: (\d+) jobs · (\d+) completed · (\d+) failed\. Change: ([+-]?\d+) jobs · completion rate: (\d+)% vs (\d+)%\.$/, (days, total, completed, failed, delta, currentRate, previousRate) => current === "km" ? `រយៈពេលមុន ${days} ថ្ងៃ៖ ${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed}។ ការប្រែប្រួល៖ ${delta} ការងារ · អត្រាបញ្ចប់៖ ${currentRate}% ទល់នឹង ${previousRate}%។` : `前 ${days} 天：${total} 个任务 · 已完成 ${completed} · 失败 ${failed}。变化：${delta} 个任务 · 完成率：${currentRate}% 对比 ${previousRate}%。`],
+      [/^Workflow performance$/, () => current === "km" ? "ប្រសិទ្ធភាព Workflow" : "工作流表现"],
+      [/^No workflow execution history for this period\.$/, () => current === "km" ? "មិនមានប្រវត្តិដំណើរការ Workflow ក្នុងរយៈពេលនេះទេ។" : "此时间范围内没有工作流执行记录。"],
+      [/^(\d+) jobs · (\d+) completed · (\d+) failed · (\d+)% completion rate · (\d+) ms$/, (total, completed, failed, rate, duration) => current === "km" ? `${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed} · អត្រាបញ្ចប់ ${rate}% · ${duration} ms` : `${total} 个任务 · 已完成 ${completed} · 失败 ${failed} · 完成率 ${rate}% · ${duration} ms`],
     ];
     for (const [pattern, render] of patterns) {
       const match = key.match(pattern);

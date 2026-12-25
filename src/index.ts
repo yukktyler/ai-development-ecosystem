@@ -971,10 +971,16 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
          (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
          SELECT ?, ?, ?, ?, 'execution.retry.queued', 'warning',
                 'Owner queued a safe retry after a retryable failed attempt.', ?
-         WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued')`
+         WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued')
+           AND NOT EXISTS (
+             SELECT 1 FROM execution_events
+             WHERE execution_job_id = ? AND organization_id = ?
+               AND event_type = 'execution.retry.queued'
+               AND json_extract(metadata_json, '$.retryCount') = ?
+           )`
       ).bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id,
         JSON.stringify({ previousAttempt: job.attempt_count, nextAttempt: job.attempt_count + 1, retryCount: job.retry_count + 1, maxAttempts: job.max_attempts }),
-        job.id, user.organization_id)
+        job.id, user.organization_id, job.id, user.organization_id, job.retry_count + 1)
     ]);
     if ((batch[0]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already changed." }, 409);
     await audit(env, "execution.retry", user.id, "success", user.organization_id, "user");

@@ -1968,7 +1968,7 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     });
   }
 
-  const contextMatch = path.match(/^\\/api\\/assistant\\/plans\\/([0-9a-f-]{36})\\/context\\/([1-9][0-9]?)$/i);
+  const contextMatch = path.match(/^\/api\/assistant\/plans\/([0-9a-f-]{36})\/context\/([1-9][0-9]?)$/i);
   if (contextMatch && request.method === "GET") {
     const run = await env.DB.prepare(
       `SELECT id FROM assistant_task_runs

@@ -1,6 +1,7 @@
 import { buildAssistantTaskPlan, formatAssistantTaskPlan } from "./ai/task-planner";
 import { buildFreeModelRoute } from "./ai/model-router.mjs";
 import { buildAssistantExecutionGraph } from "./ai/task-orchestrator.mjs";
+import { evaluateAssistantExecutionGate } from "./ai/execution-engine.mjs";
 
 export interface Env {
   DB: D1Database;
@@ -1876,7 +1877,16 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     const planId = crypto.randomUUID();
     const plan = buildAssistantTaskPlan(content, route);
     const orchestration = buildAssistantExecutionGraph(plan, planId);
-    const persistedPlan = { ...plan, orchestration };
+    const executionGate = evaluateAssistantExecutionGate({
+      globalLock: true,
+      ownerApprovedFreeOnly: false,
+      quotaGuardReady: false,
+      adapterReady: false,
+      provider: "cloudflare_workers_ai",
+      modelKey: null,
+      paidFallbackAllowed: false
+    });
+    const persistedPlan = { ...plan, orchestration: { ...orchestration, executionGate } };
     const reply = formatAssistantTaskPlan(plan);
     await env.DB.batch([
       env.DB.prepare(

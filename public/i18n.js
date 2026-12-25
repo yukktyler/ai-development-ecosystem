@@ -279,7 +279,6 @@
       "Denied": "ត្រូវបានបដិសេធ",
       "Search": "ស្វែងរក",
       "Search audit history": "ស្វែងរកប្រវត្តិសវនកម្ម",
-      "Audit history": "ប្រវត្តិសវនកម្ម",
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -550,7 +549,6 @@
       "Denied": "已拒绝",
       "Search": "搜索",
       "Search audit history": "搜索审计记录",
-      "Audit history": "审计记录",
     }
   };
   const supported = new Set(["en","km","zh"]);

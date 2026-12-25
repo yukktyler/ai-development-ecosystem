@@ -818,7 +818,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
        WHERE m.enabled = 1 AND p.status = 'available'`
     ).first<{ enabled: number }>();
     const active = await env.DB.prepare(
-      "SELECT COUNT(*) AS total FROM execution_jobs WHERE organization_id = ? AND status IN ('queued','running')"
+      "SELECT COUNT(*) AS total FROM execution_jobs WHERE organization_id = ? AND status = 'running'"
     ).bind(user.organization_id).first<{ total: number }>();
     const policy = await loadAiPolicy(env, user.organization_id) as {
       allowAiExecution: boolean; allowPaidModels: boolean; requireApproval: boolean;
@@ -834,7 +834,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       { key: "models", passed: (models?.enabled || 0) > 0, detail: (models?.enabled || 0) > 0 ? "Enabled models from available providers are listed." : "No enabled model from an available provider is listed." },
       { key: "daily_budget", passed: policy.dailyBudgetUsd > 0 && policy.dailyRemainingUsd > 0, detail: policy.dailyRemainingUsd > 0 ? "Daily budget has remaining capacity." : "Daily budget is zero or exhausted." },
       { key: "monthly_budget", passed: policy.monthlyBudgetUsd > 0 && policy.monthlyRemainingUsd > 0, detail: policy.monthlyRemainingUsd > 0 ? "Monthly budget has remaining capacity." : "Monthly budget is zero or exhausted." },
-      { key: "concurrency", passed: (active?.total || 0) <= policy.maxConcurrentRuns, detail: (active?.total || 0) <= policy.maxConcurrentRuns ? "Concurrency policy has capacity." : "Maximum concurrent execution limit has been reached." },
+      { key: "concurrency", passed: (active?.total || 0) < policy.maxConcurrentRuns, detail: (active?.total || 0) < policy.maxConcurrentRuns ? "Concurrency policy has capacity." : "Maximum concurrent execution limit has been reached." },
       { key: "adapter", passed: false, detail: "Live provider adapters and the isolated task executor are not enabled yet." }
     ];
     return json({
@@ -880,8 +880,8 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       completedAt: new Date().toISOString()
     });
     const batch = await env.DB.batch([
-      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, lease_expires_at = datetime('now', '+' || timeout_seconds || ' seconds'), next_retry_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND attempt_count = ?")
-        .bind(job.id, user.organization_id, job.attempt_count),
+      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, lease_expires_at = datetime('now', '+' || timeout_seconds || ' seconds'), next_retry_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND attempt_count = ? AND (SELECT COUNT(*) FROM execution_jobs WHERE organization_id = ? AND status = 'running') < COALESCE((SELECT max_concurrent_runs FROM organization_ai_policies WHERE organization_id = ?), 1)")
+        .bind(job.id, user.organization_id, job.attempt_count, user.organization_id, user.organization_id),
       env.DB.prepare(
         `INSERT INTO execution_attempts
          (id, organization_id, execution_job_id, attempt_number, idempotency_key, status)
@@ -994,19 +994,20 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     const job = await env.DB.prepare("SELECT id, workflow_run_id FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued'")
       .bind(cancelMatch[1], user.organization_id).first<{ id: string; workflow_run_id: string }>();
     if (!job) return json({ error: "Queued execution job not found." }, 404);
+    const cancelEventId = crypto.randomUUID();
     const batch = await env.DB.batch([
-      env.DB.prepare("UPDATE execution_jobs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued'")
-        .bind(job.id, user.organization_id),
-      env.DB.prepare("UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
-        .bind(job.workflow_run_id, job.id),
-      env.DB.prepare("UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
-        .bind(job.workflow_run_id, job.id),
-      env.DB.prepare("UPDATE workflow_runs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
-        .bind(job.workflow_run_id, job.id),
-      env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message) SELECT ?, ?, ?, ?, 'cancelled', 'warning', 'Queued execution was cancelled by the Owner.' WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'cancelled')")
-        .bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, job.id)
+      env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message) SELECT ?, ?, ?, ?, 'cancelled', 'warning', 'Queued execution was cancelled by the Owner.' WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued')")
+        .bind(cancelEventId, user.organization_id, job.id, job.workflow_run_id, job.id, user.organization_id),
+      env.DB.prepare("UPDATE execution_jobs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_events WHERE id = ? AND organization_id = ?)")
+        .bind(job.id, user.organization_id, cancelEventId, user.organization_id),
+      env.DB.prepare("UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_events WHERE id = ? AND organization_id = ?)")
+        .bind(job.workflow_run_id, cancelEventId, user.organization_id),
+      env.DB.prepare("UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_events WHERE id = ? AND organization_id = ?)")
+        .bind(job.workflow_run_id, cancelEventId, user.organization_id),
+      env.DB.prepare("UPDATE workflow_runs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_events WHERE id = ? AND organization_id = ?)")
+        .bind(job.workflow_run_id, cancelEventId, user.organization_id)
     ]);
-    if ((batch[0]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already changed." }, 409);
+    if ((batch[0]?.meta?.changes || 0) !== 1 || (batch[1]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already changed." }, 409);
     await audit(env, "execution.cancel", user.id, "success", user.organization_id, "user");
     return json({ success: true, status: "cancelled" });
   }

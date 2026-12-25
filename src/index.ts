@@ -762,13 +762,25 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       "SELECT id FROM execution_jobs WHERE id = ? AND organization_id = ?"
     ).bind(logsMatch[1], user.organization_id).first<{ id: string }>();
     if (!job) return json({ error: "Execution job not found." }, 404);
-    const result = await env.DB.prepare(
-      `SELECT id, event_type, level, message, metadata_json, created_at
-       FROM execution_events
-       WHERE execution_job_id = ? AND organization_id = ?
-       ORDER BY created_at ASC, rowid ASC LIMIT 200`
-    ).bind(job.id, user.organization_id).all();
-    return json({ success: true, executionId: job.id, events: result.results || [] });
+    const [result, attempts] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, event_type, level, message, metadata_json, created_at
+         FROM execution_events
+         WHERE execution_job_id = ? AND organization_id = ?
+         ORDER BY created_at ASC, rowid ASC LIMIT 200`
+      ).bind(job.id, user.organization_id).all(),
+      env.DB.prepare(
+        `SELECT id, attempt_number, status, started_at, finished_at, error_json
+         FROM execution_attempts
+         WHERE execution_job_id = ? AND organization_id = ?
+         ORDER BY attempt_number DESC LIMIT 50`
+      ).bind(job.id, user.organization_id).all()
+    ]);
+    return json({
+      success: true, executionId: job.id,
+      events: result.results || [],
+      attempts: attempts.results || []
+    });
   }
 
   const preflightMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/preflight$/i);

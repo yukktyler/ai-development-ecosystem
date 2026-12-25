@@ -231,6 +231,11 @@
       "Event metadata": "ទិន្នន័យបន្ថែមរបស់ព្រឹត្តិការណ៍",
       "Retry execution logs": "ព្យាយាមផ្ទុកកំណត់ហេតុម្ដងទៀត",
       "Unable to load execution logs.": "មិនអាចផ្ទុកកំណត់ហេតុប្រតិបត្តិការបានទេ។",
+      "Execution attempts": "ប្រវត្តិការព្យាយាមប្រតិបត្តិការ",
+      "Attempt #": "ការព្យាយាមលើកទី",
+      "Started:": "ចាប់ផ្តើម៖",
+      "Finished:": "បញ្ចប់៖",
+      "Attempt error": "កំហុសក្នុងការព្យាយាម",
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -453,6 +458,11 @@
       "Event metadata": "事件元数据",
       "Retry execution logs": "重试加载执行日志",
       "Unable to load execution logs.": "无法加载执行日志。",
+      "Execution attempts": "执行尝试记录",
+      "Attempt #": "第",
+      "Started:": "开始：",
+      "Finished:": "结束：",
+      "Attempt error": "尝试错误",
     }
   };
   const supported = new Set(["en","km","zh"]);

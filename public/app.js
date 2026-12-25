@@ -1052,6 +1052,45 @@ function renderExecutionQueue(executions) {
         try {
           const result = await api("/api/executions/" + encodeURIComponent(execution.id) + "/logs");
           logPanel.replaceChildren();
+          const attempts = Array.isArray(result.attempts) ? result.attempts : [];
+          if (attempts.length) {
+            const attemptsSection = document.createElement("section");
+            attemptsSection.className = "execution-attempt-history";
+            const attemptsTitle = document.createElement("h4");
+            attemptsTitle.textContent = "Execution attempts";
+            attemptsSection.append(attemptsTitle);
+            for (const attempt of attempts) {
+              const attemptRow = document.createElement("article");
+              attemptRow.className = "execution-log-event";
+              const attemptHeading = document.createElement("div");
+              attemptHeading.className = "execution-log-heading";
+              const attemptName = document.createElement("strong");
+              attemptName.textContent = "Attempt #" + String(attempt.attempt_number || "");
+              const attemptStatus = document.createElement("span");
+              attemptStatus.className = "execution-log-level";
+              attemptStatus.textContent = String(attempt.status || "unknown").replaceAll("_", " ");
+              attemptHeading.append(attemptName, attemptStatus);
+              attemptRow.append(attemptHeading);
+              const attemptTime = document.createElement("p");
+              attemptTime.className = "hint";
+              const started = attempt.started_at ? String(attempt.started_at) : "—";
+              const finished = attempt.finished_at ? String(attempt.finished_at) : "—";
+              attemptTime.textContent = "Started: " + started + " · Finished: " + finished;
+              attemptRow.append(attemptTime);
+              if (attempt.error_json) {
+                const errorDetails = document.createElement("details");
+                const errorSummary = document.createElement("summary");
+                errorSummary.textContent = "Attempt error";
+                const errorText = document.createElement("pre");
+                try { errorText.textContent = JSON.stringify(JSON.parse(attempt.error_json), null, 2); }
+                catch (_) { errorText.textContent = String(attempt.error_json); }
+                errorDetails.append(errorSummary, errorText);
+                attemptRow.append(errorDetails);
+              }
+              attemptsSection.append(attemptRow);
+            }
+            logPanel.append(attemptsSection);
+          }
           const events = Array.isArray(result.events) ? result.events : [];
           if (!events.length) {
             const empty = document.createElement("p");

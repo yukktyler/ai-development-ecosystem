@@ -14,6 +14,7 @@ type UserRow = {
 
 const SESSION_DAYS = 7;
 const PASSWORD_ITERATIONS = 310_000;
+const DUMMY_PASSWORD_HASH = "pbkdf2$310000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const SESSION_COOKIE = "__Host-aide_session";
 
 const json = (data: unknown, status = 200, extraHeaders: HeadersInit = {}): Response => {
@@ -215,26 +216,37 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     const attemptKey = await digest(`${ip}:${username}`);
     const now = Math.floor(Date.now() / 1000);
+
+    // Increment the attempt counter atomically so concurrent requests cannot bypass the limit.
+    await env.DB.prepare(
+      `INSERT INTO auth_login_attempts (attempt_key, attempt_count, window_started_at, updated_at)
+       VALUES (?, 1, ?, ?)
+       ON CONFLICT(attempt_key) DO UPDATE SET
+         attempt_count = CASE
+           WHEN excluded.window_started_at - auth_login_attempts.window_started_at >= 900 THEN 1
+           ELSE auth_login_attempts.attempt_count + 1
+         END,
+         window_started_at = CASE
+           WHEN excluded.window_started_at - auth_login_attempts.window_started_at >= 900 THEN excluded.window_started_at
+           ELSE auth_login_attempts.window_started_at
+         END,
+         updated_at = excluded.updated_at`
+    ).bind(attemptKey, now, now).run();
+
     const attempt = await env.DB.prepare(
-      "SELECT attempt_count, window_started_at FROM auth_login_attempts WHERE attempt_key = ?"
-    ).bind(attemptKey).first<{ attempt_count: number; window_started_at: number }>();
-    if (attempt && now - attempt.window_started_at < 900 && attempt.attempt_count >= 8) {
+      "SELECT attempt_count FROM auth_login_attempts WHERE attempt_key = ?"
+    ).bind(attemptKey).first<{ attempt_count: number }>();
+    if ((attempt?.attempt_count || 0) > 8) {
       return json({ error: "Too many attempts. Try again in 15 minutes." }, 429, { "Retry-After": "900" });
     }
 
     const user = await env.DB.prepare(
       "SELECT id, username, display_name, status, password_hash FROM users WHERE username = ?"
     ).bind(username).first<UserRow>();
-    const valid = !!user && user.status === "active" && await verifyPassword(password, user.password_hash || "");
+    // Always perform one PBKDF2 verification, including unknown or disabled accounts.
+    const passwordMatches = await verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH);
+    const valid = !!user && user.status === "active" && passwordMatches;
     if (!valid || !user) {
-      const count = attempt && now - attempt.window_started_at < 900 ? attempt.attempt_count + 1 : 1;
-      const started = attempt && now - attempt.window_started_at < 900 ? attempt.window_started_at : now;
-      await env.DB.prepare(
-        `INSERT INTO auth_login_attempts (attempt_key, attempt_count, window_started_at, updated_at)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT(attempt_key) DO UPDATE SET attempt_count = excluded.attempt_count,
-         window_started_at = excluded.window_started_at, updated_at = excluded.updated_at`
-      ).bind(attemptKey, count, started, now).run();
       await audit(env, "auth.login", null, "failure");
       return json({ error: "Invalid username or password" }, 401);
     }

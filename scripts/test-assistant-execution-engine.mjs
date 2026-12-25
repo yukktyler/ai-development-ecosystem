@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { buildAssistantExecutionGraph } from "../src/ai/task-orchestrator.mjs";
 import {
   aggregateAssistantExecution,
+  buildAssistantTaskContext,
   claimNextAssistantTask,
   completeAssistantTask,
   evaluateAssistantExecutionGate
@@ -62,4 +63,13 @@ assert.ok(nonAllowlisted.blockers.includes("MODEL_NOT_ALLOWLISTED"));
 assert.equal(claimNextAssistantTask(original, nonAllowlisted).claimedTask, null);
 assert.throws(() => completeAssistantTask(original, original.tasks[0].taskId, "No", gate), /running task/);
 assert.throws(() => completeAssistantTask({ ...original, tasks: [{ ...original.tasks[0], status: "running" }, ...original.tasks.slice(1)] }, original.tasks[0].taskId, "", gate), /result/);
-console.log("✓ Execution state machine enforces approval, free-model allowlist, dependencies, and result aggregation.");
+
+const firstContext = buildAssistantTaskContext(state, state.tasks[1].taskId);
+assert.equal(firstContext.dependencyResults.length, 1);
+assert.equal(firstContext.dependencyResults[0].result, "Architecture ready");
+assert.equal(firstContext.providerCallAllowed, false);
+assert.match(firstContext.trustBoundary, /untrusted reference data/);
+assert.throws(() => buildAssistantTaskContext(original, original.tasks[1].taskId), /dependency tasks must succeed/);
+assert.throws(() => buildAssistantTaskContext(state, "missing-task"), /does not exist/);
+assert.throws(() => buildAssistantTaskContext(state, state.tasks[1].taskId, 1000), /size limit/);
+\nconsole.log("✓ Execution state machine enforces approval, free-model allowlist, dependency context handoff, and result aggregation.");

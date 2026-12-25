@@ -249,6 +249,25 @@ function safeProviderEndpoint(value: unknown): string | null {
   }
 }
 
+async function credentialEncryptionReady(env: Env): Promise<boolean> {
+  if (!env.CREDENTIAL_ENCRYPTION_KEY) return false;
+  try {
+    const probe = "aide-provider-encryption-health-check";
+    const encrypted = await encryptProviderSecret(env, "health-check", "health-check", probe);
+    const decrypted = await decryptProviderSecret(
+      env,
+      "health-check",
+      "health-check",
+      encrypted.ciphertext,
+      encrypted.iv,
+      1
+    );
+    return decrypted === probe;
+  } catch {
+    return false;
+  }
+}
+
 async function handleProviders(request: Request, env: Env, path: string): Promise<Response> {
   const user = await currentUser(request, env);
   if (!user) return json({ error: "Authentication required" }, 401);
@@ -378,7 +397,7 @@ async function handleProviders(request: Request, env: Env, path: string): Promis
 async function handleAuth(request: Request, env: Env, path: string): Promise<Response> {
   if (path === "/api/auth/status" && request.method === "GET") {
     const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM users").first<{ count: number }>();
-    return json({ initialized: (count?.count || 0) > 0, bootstrapConfigured: !!env.OWNER_BOOTSTRAP_KEY, credentialEncryptionConfigured: !!env.CREDENTIAL_ENCRYPTION_KEY });
+    return json({ initialized: (count?.count || 0) > 0, bootstrapConfigured: !!env.OWNER_BOOTSTRAP_KEY, credentialEncryptionConfigured: await credentialEncryptionReady(env) });
   }
 
   if (path === "/api/auth/me" && request.method === "GET") {

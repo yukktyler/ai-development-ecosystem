@@ -68,8 +68,8 @@ await assert.rejects(
   coordinateAssistantTasks(graph, { ...gate, paidFallbackAllowed: true }, async () => "bad"),
   /strict free-only execution gate/
 );
-await assert.rejects(
-  coordinateAssistantTasks(graph, gate, async () => "x".repeat(20001)),
-  /SPECIALIST_OUTPUT_INVALID/
-);
+const invalidOutput = await coordinateAssistantTasks(graph, gate, async () => "x".repeat(20001));
+assert.equal(invalidOutput.completed, false);
+assert.equal(invalidOutput.blockedReason, "SPECIALIST_EXECUTION_FAILED");
+assert.equal(invalidOutput.graph.tasks[0].status, "failed");
 console.log("✓ Sequential specialist coordination passes dependency outputs, stops on failure, and fails closed without a free-only gate.");

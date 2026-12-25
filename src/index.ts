@@ -268,6 +268,112 @@ async function credentialEncryptionReady(env: Env): Promise<boolean> {
   }
 }
 
+type AiPolicyRow = {
+  id: string;
+  organization_id: string;
+  allow_ai_execution: number;
+  allow_paid_models: number;
+  require_approval: number;
+  monthly_budget_usd: number;
+  daily_budget_usd: number;
+  max_concurrent_runs: number;
+  max_tokens_per_request: number;
+  updated_at: string;
+};
+
+async function loadAiPolicy(env: Env, organizationId: string): Promise<Record<string, unknown>> {
+  await env.DB.prepare(
+    "INSERT OR IGNORE INTO organization_ai_policies (id, organization_id) VALUES (?, ?)"
+  ).bind(crypto.randomUUID(), organizationId).run();
+  const policy = await env.DB.prepare(
+    `SELECT id, organization_id, allow_ai_execution, allow_paid_models, require_approval,
+            monthly_budget_usd, daily_budget_usd, max_concurrent_runs,
+            max_tokens_per_request, updated_at
+     FROM organization_ai_policies WHERE organization_id = ?`
+  ).bind(organizationId).first<AiPolicyRow>();
+  if (!policy) throw new Error("AI policy is unavailable");
+  const usage = await env.DB.prepare(
+    `SELECT
+       COALESCE(SUM(CASE WHEN created_at >= date('now','start of month') THEN estimated_cost_usd ELSE 0 END), 0) AS monthly_used_usd,
+       COALESCE(SUM(CASE WHEN created_at >= datetime('now','start of day') THEN estimated_cost_usd ELSE 0 END), 0) AS daily_used_usd
+     FROM usage_ledger WHERE organization_id = ?`
+  ).bind(organizationId).first<{ monthly_used_usd: number; daily_used_usd: number }>();
+  const monthlyUsed = usage?.monthly_used_usd || 0;
+  const dailyUsed = usage?.daily_used_usd || 0;
+  return {
+    allowAiExecution: !!policy.allow_ai_execution,
+    allowPaidModels: !!policy.allow_paid_models,
+    requireApproval: !!policy.require_approval,
+    monthlyBudgetUsd: policy.monthly_budget_usd,
+    dailyBudgetUsd: policy.daily_budget_usd,
+    maxConcurrentRuns: policy.max_concurrent_runs,
+    maxTokensPerRequest: policy.max_tokens_per_request,
+    monthlyUsedUsd: monthlyUsed,
+    dailyUsedUsd: dailyUsed,
+    monthlyRemainingUsd: Math.max(0, policy.monthly_budget_usd - monthlyUsed),
+    dailyRemainingUsd: Math.max(0, policy.daily_budget_usd - dailyUsed),
+    updatedAt: policy.updated_at
+  };
+}
+
+async function handleUsagePolicy(request: Request, env: Env): Promise<Response> {
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+
+  if (request.method === "GET") {
+    return json({ policy: await loadAiPolicy(env, user.organization_id) });
+  }
+  if (request.method !== "PATCH") return json({ error: "Method not allowed" }, 405);
+  if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+  if (user.role !== "owner") return json({ error: "Owner permission required to change AI budgets" }, 403);
+
+  const body = await readJson(request);
+  if (!body) return json({ error: "Invalid JSON request" }, 400);
+  const current = await env.DB.prepare(
+    "SELECT * FROM organization_ai_policies WHERE organization_id = ?"
+  ).bind(user.organization_id).first<AiPolicyRow>();
+  if (!current) return json({ error: "AI policy is unavailable" }, 503);
+
+  const booleanField = (name: string, fallback: number): boolean | null => {
+    const value = body[name];
+    if (value === undefined) return !!fallback;
+    return typeof value === "boolean" ? value : null;
+  };
+  const allowAiExecution = booleanField("allowAiExecution", current.allow_ai_execution);
+  const allowPaidModels = booleanField("allowPaidModels", current.allow_paid_models);
+  const requireApproval = booleanField("requireApproval", current.require_approval);
+  const monthlyBudgetUsd = body.monthlyBudgetUsd === undefined ? current.monthly_budget_usd : body.monthlyBudgetUsd;
+  const dailyBudgetUsd = body.dailyBudgetUsd === undefined ? current.daily_budget_usd : body.dailyBudgetUsd;
+  const maxConcurrentRuns = body.maxConcurrentRuns === undefined ? current.max_concurrent_runs : body.maxConcurrentRuns;
+  const maxTokensPerRequest = body.maxTokensPerRequest === undefined ? current.max_tokens_per_request : body.maxTokensPerRequest;
+
+  if (allowAiExecution === null || allowPaidModels === null || requireApproval === null ||
+      typeof monthlyBudgetUsd !== "number" || !Number.isFinite(monthlyBudgetUsd) || monthlyBudgetUsd < 0 || monthlyBudgetUsd > 10000 ||
+      typeof dailyBudgetUsd !== "number" || !Number.isFinite(dailyBudgetUsd) || dailyBudgetUsd < 0 || dailyBudgetUsd > 1000 ||
+      !Number.isInteger(maxConcurrentRuns) || maxConcurrentRuns < 1 || maxConcurrentRuns > 10 ||
+      !Number.isInteger(maxTokensPerRequest) || maxTokensPerRequest < 256 || maxTokensPerRequest > 32768) {
+    return json({ error: "One or more AI policy values are invalid." }, 400);
+  }
+  if (dailyBudgetUsd > monthlyBudgetUsd) return json({ error: "Daily budget cannot exceed monthly budget." }, 400);
+  if (allowPaidModels && (!allowAiExecution || monthlyBudgetUsd <= 0 || dailyBudgetUsd <= 0)) {
+    return json({ error: "Paid models require AI execution enabled and non-zero daily and monthly budgets." }, 400);
+  }
+
+  await env.DB.prepare(
+    `UPDATE organization_ai_policies
+     SET allow_ai_execution = ?, allow_paid_models = ?, require_approval = ?,
+         monthly_budget_usd = ?, daily_budget_usd = ?, max_concurrent_runs = ?,
+         max_tokens_per_request = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE organization_id = ?`
+  ).bind(
+    Number(allowAiExecution), Number(allowPaidModels), Number(requireApproval),
+    monthlyBudgetUsd, dailyBudgetUsd, maxConcurrentRuns, maxTokensPerRequest,
+    user.id, user.organization_id
+  ).run();
+  await audit(env, "ai.policy.update", user.id, "success", user.organization_id, "user");
+  return json({ success: true, policy: await loadAiPolicy(env, user.organization_id) });
+}
+
 async function handleProviders(request: Request, env: Env, path: string): Promise<Response> {
   const user = await currentUser(request, env);
   if (!user) return json({ error: "Authentication required" }, 401);
@@ -468,7 +574,10 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
       ).bind(organizationId, organizationName, userId, userId),
       env.DB.prepare(
         "INSERT INTO memberships (id, organization_id, user_id, role) SELECT ?, ?, ?, 'owner' WHERE EXISTS (SELECT 1 FROM organizations WHERE id = ? AND owner_user_id = ?)"
-      ).bind(crypto.randomUUID(), organizationId, userId, organizationId, userId)
+      ).bind(crypto.randomUUID(), organizationId, userId, organizationId, userId),
+      env.DB.prepare(
+        "INSERT INTO organization_ai_policies (id, organization_id) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM memberships WHERE organization_id = ? AND user_id = ? AND role = 'owner')"
+      ).bind(crypto.randomUUID(), organizationId, organizationId, userId)
     ]);
     const created = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first<{ id: string }>();
     if (!created) return json({ error: "Owner setup has already been completed." }, 409);
@@ -560,6 +669,10 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   if (url.pathname === "/api/providers" || url.pathname.startsWith("/api/providers/")) {
     return handleProviders(request, env, url.pathname);
+  }
+
+  if (url.pathname === "/api/usage/policy") {
+    return handleUsagePolicy(request, env);
   }
 
   if (url.pathname === "/api/health" && request.method === "GET") {

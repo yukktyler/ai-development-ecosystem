@@ -1,4 +1,4 @@
-import { evaluateAiExecutionGate, FREE_WORKERS_AI_MODELS } from "./execution-gate";
+import { evaluateAiExecutionGate, FREE_WORKERS_AI_MODELS } from "./execution-gate.ts";
 
 export type WorkersAiModelKey = (typeof FREE_WORKERS_AI_MODELS)[number];
 export type WorkersAiBinding = {

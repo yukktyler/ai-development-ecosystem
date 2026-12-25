@@ -983,7 +983,7 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
     if (nextRole === "owner" || nextRole === "admin") {
       if (user.role !== "owner") return json({ error: "Only an Owner can assign this role." }, 403);
     }
-    if (target.role === "owner" && (nextRole !== "owner" || nextStatus !== "active")) {
+    if (target.role === "owner" && target.status === "active" && (nextRole !== "owner" || nextStatus !== "active")) {
       const owners = await env.DB.prepare(
         "SELECT COUNT(*) AS count FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.role = 'owner' AND u.status = 'active'"
       ).bind(user.organization_id).first<{ count: number }>();

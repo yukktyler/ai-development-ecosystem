@@ -56,10 +56,10 @@ Do not add AI provider keys to source control. Use encrypted Worker secrets for 
 
 ## Verification status
 
-- GitHub Actions static checks and the Wrangler Worker bundle dry run have passed on the latest verified CI commit.
+- GitHub Actions static checks and the Wrangler Worker bundle dry run passed on the verified `main` commit.
+- Cloudflare Workers Builds completed successfully and deployed the same verified commit to production (Worker version 4, 100% traffic).
 - D1 migrations `0001_initial.sql` and `0002_auth_sessions.sql` are applied. A read-only integrity check returned no foreign-key violations.
-- The production Worker is deployed, with the D1 and static-assets bindings and the encrypted `OWNER_BOOTSTRAP_KEY` secret present.
-- Public Worker Preview URLs are disabled.
-- Automatic Cloudflare Builds are paused until a dedicated build credential is configured. Do not reuse build credentials belonging to another Worker.
+- The production Worker has its D1 and static-assets bindings and the encrypted `OWNER_BOOTSTRAP_KEY` secret.
+- Public Worker Preview URLs are disabled. Automatic builds use the dedicated `ai-development-ecosystem-deploy` credential.
 - The database currently has no Owner account. Complete the one-time Owner setup from the website before using the workspace.
-- Live browser-based authentication and full end-to-end workflow tests are not yet verified. Do not treat the platform as complete until the latest `main` commit is deployed to Cloudflare and those tests pass.
+- Live browser-based authentication and full end-to-end workflow tests are not yet verified. Do not treat the platform as complete until those tests pass.

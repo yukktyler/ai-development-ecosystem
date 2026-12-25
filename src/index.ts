@@ -879,7 +879,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       completedAt: new Date().toISOString()
     });
     const batch = await env.DB.batch([
-      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND attempt_count = ?")
+      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, lease_expires_at = datetime('now', '+' || timeout_seconds || ' seconds'), next_retry_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND attempt_count = ?")
         .bind(job.id, user.organization_id, job.attempt_count),
       env.DB.prepare(
         `INSERT INTO execution_attempts
@@ -898,11 +898,11 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
         .bind(preview, job.workflow_run_id, job.id),
       env.DB.prepare("UPDATE workflow_runs SET status = 'review', finished_at = CURRENT_TIMESTAMP, error_json = NULL WHERE id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'running')")
         .bind(job.workflow_run_id, job.id),
-      env.DB.prepare("UPDATE execution_jobs SET status = 'completed', result_json = ?, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'running'")
+      env.DB.prepare("UPDATE execution_jobs SET status = 'completed', result_json = ?, finished_at = CURRENT_TIMESTAMP, lease_expires_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'running'")
         .bind(preview, job.id),
       env.DB.prepare(
         `UPDATE execution_attempts
-         SET status = 'succeeded', result_json = ?, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+         SET status = 'succeeded', result_json = ?, finished_at = CURRENT_TIMESTAMP, duration_ms = MAX(0, CAST((julianday(CURRENT_TIMESTAMP) - julianday(started_at)) * 86400000 AS INTEGER)), retryable = 0, updated_at = CURRENT_TIMESTAMP
          WHERE id = ? AND status = 'started'
            AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'completed')`
       ).bind(preview, attemptId, job.id),
@@ -1460,6 +1460,61 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
   return json({ error: "Not found" }, 404);
 }
 
+async function recoverExpiredExecutions(env: Env): Promise<void> {
+  const expired = await env.DB.prepare(
+    `SELECT id, organization_id, workflow_run_id
+     FROM execution_jobs
+     WHERE status = 'running' AND lease_expires_at IS NOT NULL
+       AND lease_expires_at <= CURRENT_TIMESTAMP
+     ORDER BY lease_expires_at ASC LIMIT 100`
+  ).all<{ id: string; organization_id: string; workflow_run_id: string }>();
+
+  for (const job of expired.results || []) {
+    const failure = JSON.stringify({
+      code: "EXECUTION_TIMEOUT",
+      message: "Execution lease expired before the job completed.",
+      retryable: false
+    });
+    await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE execution_jobs
+         SET status = 'failed', error_json = ?, finished_at = CURRENT_TIMESTAMP,
+             lease_expires_at = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND organization_id = ? AND status = 'running'
+           AND lease_expires_at IS NOT NULL AND lease_expires_at <= CURRENT_TIMESTAMP`
+      ).bind(failure, job.id, job.organization_id),
+      env.DB.prepare(
+        `UPDATE execution_attempts
+         SET status = 'failed', error_json = ?, finished_at = CURRENT_TIMESTAMP,
+             duration_ms = MAX(0, CAST((julianday(CURRENT_TIMESTAMP) - julianday(started_at)) * 86400000 AS INTEGER)),
+             retryable = 0, updated_at = CURRENT_TIMESTAMP
+         WHERE execution_job_id = ? AND organization_id = ? AND status = 'started'`
+      ).bind(failure, job.id, job.organization_id),
+      env.DB.prepare(
+        `UPDATE tasks SET status = 'failed', updated_at = CURRENT_TIMESTAMP
+         WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?)
+           AND status IN ('queued','running')`
+      ).bind(job.workflow_run_id),
+      env.DB.prepare(
+        `UPDATE workflow_steps SET status = 'failed'
+         WHERE workflow_run_id = ? AND status IN ('queued','running')`
+      ).bind(job.workflow_run_id),
+      env.DB.prepare(
+        `UPDATE workflow_runs SET status = 'failed', finished_at = CURRENT_TIMESTAMP,
+             error_json = ?
+         WHERE id = ? AND status IN ('queued','running')`
+      ).bind(failure, job.workflow_run_id),
+      env.DB.prepare(
+        `INSERT INTO execution_events
+         (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
+         SELECT ?, ?, ?, ?, 'execution.timeout', 'error',
+                'Execution lease expired; the job was marked failed.', ?
+         WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'failed')`
+      ).bind(crypto.randomUUID(), job.organization_id, job.id, job.workflow_run_id, failure, job.id)
+    ]);
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
@@ -1495,5 +1550,8 @@ export default {
       });
       return json({ error: "Service temporarily unavailable" }, 503, { "Retry-After": "5" });
     }
+  },
+  async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
+    await recoverExpiredExecutions(env);
   }
 } satisfies ExportedHandler<Env>;

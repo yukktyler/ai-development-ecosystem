@@ -33,14 +33,15 @@ for (const block of localeBlocks) {
 const supportedMatch = source.match(/const supported = new Set\(\[([^\]]*)\]\)/);
 if (!supportedMatch) throw new Error("Could not locate supported locale list.");
 const supported = [...supportedMatch[1].matchAll(/"([a-z]{2})"/g)].map(match => match[1]);
-const selectorMatchForPolicy = html.match(/<select id="language-select"[^>]*>([\\s\\S]*?)<\\/select>/);
-const selectorContainsThaiCode = /<option\\b[^>]*\\bvalue=["']th(?:-[A-Z]{2})?["']/i.test(selectorMatchForPolicy?.[1] || "");
-const selectorContainsThaiLabel = /<option\\b[^>]*>[^<]*[\\u0E00-\\u0E7F][^<]*<\\/option>/i.test(selectorMatchForPolicy?.[1] || "");
-const containsThaiScript = /[\\u0E00-\\u0E7F]/.test(source + html + app);
+const selectorMatchForPolicy = html.match(/<select id="language-select"[^>]*>([\s\S]*?)<\/select>/);
+const selectorContainsThaiCode = /<option\b[^>]*\bvalue=["']th(?:-[A-Z]{2})?["']/i.test(selectorMatchForPolicy?.[1] || "");
+const selectorContainsThaiLabel = /<option\b[^>]*>[^<]*[\u0E00-\u0E7F][^<]*<\/option>/i.test(selectorMatchForPolicy?.[1] || "");
+const containsThaiScript = /[\u0E00-\u0E7F]/.test(source + html + app);
 if (supported.some(code => code === "th") || dictionaries.has("th") ||
     selectorContainsThaiCode || selectorContainsThaiLabel || containsThaiScript) {
   throw new Error("Thai language and Thai-script content are explicitly prohibited in this project.");
 }
+
 const declared = [...dictionaries.keys()];
 if (supported.length !== declared.length || supported.some(code => !dictionaries.has(code))) {
   throw new Error("Supported locales [" + supported.join(", ") + "] do not match dictionaries [" + declared.join(", ") + "].");

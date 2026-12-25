@@ -105,4 +105,17 @@ for (const code of supported.filter(code => code !== "en")) {
   }
   console.log("✓ " + code + ": " + dictionaries.get(code).size + " unique translations; " + allUiStrings.length + " static HTML/app strings covered");
 }
+// Enforce the project-wide prohibition, not only the currently rendered UI.
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+const trackedTextExtensions = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", ".css", ".sql", ".json", ".md", ".txt", ".yml", ".yaml", ".toml", ".sh", ".xml", ".svg", ".webmanifest"]);
+const trackedFiles = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
+const thaiScriptPattern = /[\\u0E00-\\u0E7F]/u;
+const thaiFiles = trackedFiles.filter(path => {
+  const extension = path.slice(path.lastIndexOf(".")).toLowerCase();
+  if (!trackedTextExtensions.has(extension) || !existsSync(path)) return false;
+  return thaiScriptPattern.test(readFileSync(path, "utf8"));
+});
+if (thaiFiles.length) throw new Error("Thai script is prohibited in every tracked project text file: " + thaiFiles.join(", "));
+console.log("✓ Project-wide Thai-script prohibition verified across " + trackedFiles.length + " tracked files");
 console.log("✓ " + supported.length + " supported locales match the selector and dictionary declarations");

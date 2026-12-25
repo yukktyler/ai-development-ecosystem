@@ -168,7 +168,7 @@ export async function reserveWorkersAiNeurons(
     };
   }
   const row = await database.prepare(QUOTA_RESERVATION_SQL)
-    .bind(usageDay, snapshot.observedAt, snapshot.dailyLimitNeurons, snapshot.usedNeurons, estimatedNeurons)
+    .bind(usageDay, snapshot.observedAt, snapshot.dailyLimitNeurons, snapshot.usedNeurons, estimatedNeurons as number)
     .first<{ reserved_neurons: number }>();
   if (!row || !Number.isSafeInteger(row.reserved_neurons)) {
     return {

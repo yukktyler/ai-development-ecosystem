@@ -47,7 +47,6 @@ await assert.rejects(
   /AI_EXECUTION_BLOCKED/
 );
 assert.equal(calls, 0);
-console.log("✓ Workers AI adapter is allowlist-only and hard-blocked; neuron preflight rejects stale, unknown, paid, and over-budget states.");
 
 function fakeQuotaDb(returnedRow) {
   const calls = [];
@@ -72,7 +71,7 @@ assert.equal(reserved.reserved, true);
 assert.equal(reserved.usageDay, "2026-12-26");
 assert.equal(reserved.totalReservedNeurons, glmEstimate);
 assert.equal(quotaDb.calls.length, 1);
-assert.match(quotaDb.calls[0].sql, /ON CONFLICT\\(usage_day\\) DO UPDATE/);
+assert.match(quotaDb.calls[0].sql, /ON CONFLICT\(usage_day\) DO UPDATE/);
 assert.match(quotaDb.calls[0].sql, /RETURNING reserved_neurons/);
 assert.deepEqual(quotaDb.calls[0].values, [
   "2026-12-26", freshFree.observedAt, 10000, 2000, glmEstimate
@@ -95,3 +94,5 @@ const paidDb = fakeQuotaDb({ reserved_neurons: glmEstimate });
 const paidReservation = await reserveWorkersAiNeurons(paidDb, { ...freshFree, accountPlan: "paid" }, glmEstimate, now);
 assert.equal(paidReservation.reserved, false);
 assert.equal(paidDb.calls.length, 0);
+
+console.log("✓ Workers AI adapter remains hard-blocked; quota estimates, fail-closed snapshots, and atomic daily reservations pass.");

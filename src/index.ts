@@ -811,7 +811,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     const requestedDays = Number(params.get("days") || 30);
     const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
     const windowModifier = String(days);
-    const [summary, retries, projects, trend] = await Promise.all([
+    const [summary, retries, projects, trend, comparison, workflows] = await Promise.all([
       env.DB.prepare(
         `SELECT COUNT(*) AS total,
                 SUM(CASE WHEN j.status = 'completed' THEN 1 ELSE 0 END) AS completed,
@@ -854,6 +854,33 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
          FROM execution_jobs
          WHERE organization_id = ? AND created_at >= datetime('now', '-' || ? || ' days')
          GROUP BY date(created_at) ORDER BY day ASC LIMIT 90`
+      ).bind(user.organization_id, windowModifier).all(),
+      env.DB.prepare(
+        `SELECT COUNT(*) AS total,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
+                COALESCE(AVG((SELECT AVG(a.duration_ms) FROM execution_attempts a
+                              WHERE a.execution_job_id = j.id AND a.organization_id = j.organization_id
+                                AND a.duration_ms IS NOT NULL)), 0) AS avg_duration_ms
+         FROM execution_jobs j
+         WHERE j.organization_id = ?
+           AND j.created_at >= datetime('now', '-' || (? * 2) || ' days')
+           AND j.created_at < datetime('now', '-' || ? || ' days')`
+      ).bind(user.organization_id, days, windowModifier).first<Record<string, number>>(),
+      env.DB.prepare(
+        `SELECT w.workflow_type AS name, COUNT(j.id) AS total,
+                SUM(CASE WHEN j.status = 'completed' THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN j.status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                SUM(CASE WHEN j.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
+                COALESCE(AVG((SELECT AVG(a.duration_ms) FROM execution_attempts a
+                              WHERE a.execution_job_id = j.id AND a.organization_id = j.organization_id
+                                AND a.duration_ms IS NOT NULL)), 0) AS avg_duration_ms
+         FROM workflow_runs w
+         JOIN execution_jobs j ON j.workflow_run_id = w.id AND j.organization_id = w.organization_id
+         WHERE j.organization_id = ? AND j.created_at >= datetime('now', '-' || ? || ' days')
+         GROUP BY w.workflow_type
+         ORDER BY total DESC, name ASC LIMIT 10`
       ).bind(user.organization_id, windowModifier).all()
     ]);
     const retryTotal = Number(retries?.total || 0);
@@ -874,6 +901,22 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       },
       projects: projects.results || [],
       trend: trend.results || [],
+      comparison: {
+        days,
+        total: Number(comparison?.total || 0),
+        completed: Number(comparison?.completed || 0),
+        failed: Number(comparison?.failed || 0),
+        cancelled: Number(comparison?.cancelled || 0),
+        avgDurationMs: Math.round(Number(comparison?.avg_duration_ms || 0))
+      },
+      workflows: (workflows.results || []).map((row: Record<string, unknown>) => ({
+        name: String(row.name || "Workflow"),
+        total: Number(row.total || 0),
+        completed: Number(row.completed || 0),
+        failed: Number(row.failed || 0),
+        cancelled: Number(row.cancelled || 0),
+        avgDurationMs: Math.round(Number(row.avg_duration_ms || 0))
+      })),
       providerRequestsSent: 0,
       usageCharged: false
     });
@@ -1724,7 +1767,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "unified-audit-execution-timeline-20261225-2310"
+        releaseId: "execution-report-dashboard-20261225-2315"
       });
     } catch {
       return json({

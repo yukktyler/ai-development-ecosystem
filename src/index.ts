@@ -755,7 +755,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     return json({ executions: result.results || [] });
   }
 
-  const logsMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/logs$/i);
+  const logsMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/logs$/i);
   if (logsMatch && request.method === "GET") {
     if (user.role !== "owner") return json({ error: "Owner permission required to view execution logs." }, 403);
     const job = await env.DB.prepare(

@@ -956,7 +956,7 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
     if (target.role === "owner" && user.role !== "owner") return json({ error: "Only an Owner can revoke an Owner's sessions." }, 403);
     const result = await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id = ?").bind(target.id).run();
     await audit(env, "security.member.sessions_revoke", user.id, "success", user.organization_id, "user");
-    return json({ success: true, revoked: result.meta.changes || 0 });
+    return json({ success: true, revoked: result.meta?.changes || 0 });
   }
 
   const memberMatch = path.match(/^\/api\/security\/members\/([0-9a-f-]{36})$/i);

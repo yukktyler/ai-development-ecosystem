@@ -124,6 +124,11 @@ async function currentUser(request: Request, env: Env): Promise<UserRow | null> 
 }
 
 async function handleAuth(request: Request, env: Env, path: string): Promise<Response> {
+  if (path === "/api/auth/status" && request.method === "GET") {
+    const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM users").first<{ count: number }>();
+    return json({ initialized: (count?.count || 0) > 0, bootstrapConfigured: !!env.OWNER_BOOTSTRAP_KEY });
+  }
+
   if (path === "/api/auth/me" && request.method === "GET") {
     const user = await currentUser(request, env);
     return user ? json({ authenticated: true, user }) : json({ authenticated: false }, 401);

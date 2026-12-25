@@ -1488,29 +1488,34 @@ async function recoverExpiredExecutions(env: Env): Promise<void> {
          SET status = 'failed', error_json = ?, finished_at = CURRENT_TIMESTAMP,
              duration_ms = MAX(0, CAST((julianday(CURRENT_TIMESTAMP) - julianday(started_at)) * 86400000 AS INTEGER)),
              retryable = 0, updated_at = CURRENT_TIMESTAMP
-         WHERE execution_job_id = ? AND organization_id = ? AND status = 'started'`
-      ).bind(failure, job.id, job.organization_id),
+         WHERE execution_job_id = ? AND organization_id = ? AND status = 'started'
+           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'failed')`
+      ).bind(failure, job.id, job.organization_id, job.id, job.organization_id),
       env.DB.prepare(
         `UPDATE tasks SET status = 'failed', updated_at = CURRENT_TIMESTAMP
          WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?)
-           AND status IN ('queued','running')`
-      ).bind(job.workflow_run_id),
+           AND status IN ('queued','running')
+           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'failed')`
+      ).bind(job.workflow_run_id, job.id, job.organization_id),
       env.DB.prepare(
         `UPDATE workflow_steps SET status = 'failed'
-         WHERE workflow_run_id = ? AND status IN ('queued','running')`
-      ).bind(job.workflow_run_id),
+         WHERE workflow_run_id = ? AND status IN ('queued','running')
+           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'failed')`
+      ).bind(job.workflow_run_id, job.id, job.organization_id),
       env.DB.prepare(
         `UPDATE workflow_runs SET status = 'failed', finished_at = CURRENT_TIMESTAMP,
              error_json = ?
-         WHERE id = ? AND status IN ('queued','running')`
-      ).bind(failure, job.workflow_run_id),
+         WHERE id = ? AND status IN ('queued','running')
+           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'failed')`
+      ).bind(failure, job.workflow_run_id, job.id, job.organization_id),
       env.DB.prepare(
         `INSERT INTO execution_events
          (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
          SELECT ?, ?, ?, ?, 'execution.timeout', 'error',
                 'Execution lease expired; the job was marked failed.', ?
-         WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'failed')`
-      ).bind(crypto.randomUUID(), job.organization_id, job.id, job.workflow_run_id, failure, job.id)
+         WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'failed')
+           AND NOT EXISTS (SELECT 1 FROM execution_events WHERE execution_job_id = ? AND event_type = 'execution.timeout')`
+      ).bind(crypto.randomUUID(), job.organization_id, job.id, job.workflow_run_id, failure, job.id, job.organization_id, job.id)
     ]);
   }
 }

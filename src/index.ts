@@ -507,7 +507,7 @@ async function handleAgents(request: Request, env: Env, path: string): Promise<R
     return json({ agents: result.results || [] });
   }
 
-  const match = path.match(/^\\/api\\/agents\\/([0-9a-f-]{36})$/i);
+  const match = path.match(/^\/api\/agents\/([0-9a-f-]{36})$/i);
   if (path === "/api/agents" && request.method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
     if (!["owner", "admin"].includes(user.role)) return json({ error: "Owner or Admin permission required" }, 403);
@@ -516,9 +516,9 @@ async function handleAgents(request: Request, env: Env, path: string): Promise<R
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const department = typeof body.department === "string" ? body.department : "";
     const roleDescription = typeof body.roleDescription === "string" ? body.roleDescription.trim() : "";
-    if (!name || name.length > 80 || /[\\x00-\\x1F\\x7F]/.test(name) ||
+    if (!name || name.length > 80 || /[\x00-\x1F\x7F]/.test(name) ||
         !AGENT_DEPARTMENTS.has(department) || roleDescription.length > 1000 ||
-        /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(roleDescription)) {
+        /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(roleDescription)) {
       return json({ error: "Enter a valid agent name, department, and role description." }, 400);
     }
     const duplicate = await env.DB.prepare(
@@ -549,9 +549,9 @@ async function handleAgents(request: Request, env: Env, path: string): Promise<R
     const department = body.department === undefined ? current.department : body.department;
     const roleDescription = body.roleDescription === undefined ? (current.role_description || "") : body.roleDescription;
     const status = body.status === undefined ? current.status : body.status;
-    if (typeof name !== "string" || !name || name.length > 80 || /[\\x00-\\x1F\\x7F]/.test(name) ||
+    if (typeof name !== "string" || !name || name.length > 80 || /[\x00-\x1F\x7F]/.test(name) ||
         typeof department !== "string" || !AGENT_DEPARTMENTS.has(department) ||
-        typeof roleDescription !== "string" || roleDescription.length > 1000 || /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(roleDescription) ||
+        typeof roleDescription !== "string" || roleDescription.length > 1000 || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(roleDescription) ||
         typeof status !== "string" || !AGENT_STATUSES.has(status)) {
       return json({ error: "One or more agent fields are invalid." }, 400);
     }

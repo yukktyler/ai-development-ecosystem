@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { buildAssistantExecutionGraph } from "../src/ai/task-orchestrator.mjs";
+import {
+  aggregateAssistantExecution,
+  claimNextAssistantTask,
+  completeAssistantTask,
+  evaluateAssistantExecutionGate
+} from "../src/ai/execution-engine.mjs";
+
+const id = "123e4567-e89b-42d3-a456-426614174000";
+const plan = { category: "software", steps: [
+  { order: 1, specialist: "Architect", objective: "Plan", deliverable: "Architecture" },
+  { order: 2, specialist: "Engineer", objective: "Build", deliverable: "Code" },
+  { order: 3, specialist: "QA", objective: "Test", deliverable: "QA report" }
+] };
+const original = buildAssistantExecutionGraph(plan, id);
+const locked = evaluateAssistantExecutionGate({
+  globalLock: true, ownerApprovedFreeOnly: false, quotaGuardReady: false,
+  adapterReady: false, provider: "cloudflare_workers_ai",
+  modelKey: "@cf/zai-org/glm-4.7-flash", paidFallbackAllowed: false
+});
+assert.equal(locked.allowed, false);
+assert.ok(locked.blockers.includes("GLOBAL_EXECUTION_LOCKED"));
+assert.ok(locked.blockers.includes("OWNER_FREE_ONLY_APPROVAL_REQUIRED"));
+assert.ok(locked.blockers.includes("RUNTIME_QUOTA_GUARD_NOT_READY"));
+assert.equal(claimNextAssistantTask(original, locked).claimedTask, null);
+assert.equal(original.tasks[0].status, "blocked");
+
+const gate = evaluateAssistantExecutionGate({
+  globalLock: false, ownerApprovedFreeOnly: true, quotaGuardReady: true,
+  adapterReady: true, provider: "cloudflare_workers_ai",
+  modelKey: "@cf/zai-org/glm-4.7-flash", paidFallbackAllowed: false
+});
+assert.equal(gate.allowed, true);
+let state = claimNextAssistantTask(original, gate);
+assert.equal(state.claimedTask.order, 1);
+assert.equal(state.graph.tasks[0].status, "running");
+state = completeAssistantTask(state.graph, state.claimedTask.taskId, "Architecture ready", gate);
+assert.equal(state.tasks[1].status, "ready");
+assert.equal(state.executionAllowed, false);
+state = claimNextAssistantTask(state, gate);
+assert.equal(state.claimedTask.order, 2);
+state = completeAssistantTask(state.graph, state.claimedTask.taskId, "Code ready", gate);
+state = claimNextAssistantTask(state, gate);
+assert.equal(state.claimedTask.order, 3);
+state = completeAssistantTask(state.graph, state.claimedTask.taskId, "QA passed", gate);
+assert.equal(state.status, "completed");
+const result = aggregateAssistantExecution(state);
+assert.equal(result.completed, true);
+assert.equal(result.deliverables.length, 3);
+assert.deepEqual(result.remainingTaskIds, []);
+assert.equal(original.tasks[0].status, "blocked", "state transitions must be immutable");
+
+assert.throws(() => claimNextAssistantTask(original, { ...gate, paidFallbackAllowed: true }), /safety gate/);
+assert.throws(() => evaluateAssistantExecutionGate({
+  globalLock: false, ownerApprovedFreeOnly: true, quotaGuardReady: true,
+  adapterReady: true, provider: "openai", modelKey: "paid-model", paidFallbackAllowed: false
+}).allowed && claimNextAssistantTask(original, evaluateAssistantExecutionGate({
+  globalLock: false, ownerApprovedFreeOnly: true, quotaGuardReady: true,
+  adapterReady: true, provider: "openai", modelKey: "paid-model", paidFallbackAllowed: false
+})), /never/);
+assert.throws(() => completeAssistantTask(original, original.tasks[0].taskId, "No", gate), /running task/);
+assert.throws(() => completeAssistantTask({ ...original, tasks: [{ ...original.tasks[0], status: "running" }, ...original.tasks.slice(1)] }, original.tasks[0].taskId, "", gate), /result/);
+console.log("✓ Execution state machine enforces approval, free-model allowlist, dependencies, and result aggregation.");

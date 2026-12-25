@@ -238,10 +238,10 @@ function safeProviderEndpoint(value: unknown): string | null {
       host.endsWith(".localhost") ||
       host.endsWith(".local") ||
       host.endsWith(".internal") ||
-      /^(?:127\\.|10\\.|192\\.168\\.|169\\.254\\.|172\\.(?:1[6-9]|2[0-9]|3[01])\\.)/.test(host) ||
+      /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/.test(host) ||
       host === "0.0.0.0";
     if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || privateHost) return null;
-    return `${url.origin}${url.pathname.replace(/\\/+$/, "")}`;
+    return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
   } catch {
     return null;
   }
@@ -311,7 +311,7 @@ async function handleProviders(request: Request, env: Env, path: string): Promis
     }>();
     if (!provider) return json({ error: "Unknown provider" }, 404);
     if (!provider.requires_api_key) return json({ error: "This provider uses a Cloudflare binding, not an API key." }, 400);
-    if (!/^[A-Za-z0-9 _.-]{1,80}$/.test(label) || apiKey.length < 8 || apiKey.length > 4096) {
+    if (!label || label.length > 80 || /[\\u0000-\\u001F\\u007F]/.test(label) || apiKey.length < 8 || apiKey.length > 4096) {
       return json({ error: "Enter a valid label and API key." }, 400);
     }
 
@@ -357,7 +357,7 @@ async function handleProviders(request: Request, env: Env, path: string): Promis
     }
   }
 
-  const deleteMatch = path.match(/^\\/api\\/providers\\/credentials\\/([0-9a-f-]{36})$/i);
+  const deleteMatch = path.match(/^\/api\/providers\/credentials\/([0-9a-f-]{36})$/i);
   if (deleteMatch && request.method === "DELETE") {
     if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
     const credential = await env.DB.prepare(

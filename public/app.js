@@ -1175,6 +1175,27 @@ function renderExecutionQueue(executions) {
       });
       footer.append(preflightButton);
     }
+    if (execution.status === "failed" && activeUser?.role === "owner" &&
+        Number(execution.last_attempt_retryable) === 1 &&
+        Number(execution.attempt_count) < Number(execution.max_attempts)) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "small-button";
+      retry.textContent = "Retry failed job";
+      retry.addEventListener("click", async () => {
+        if (!window.confirm("Retry this failed execution job?")) return;
+        retry.disabled = true;
+        try {
+          const result = await api("/api/executions/" + encodeURIComponent(execution.id) + "/retry", { method: "POST" });
+          showMessage($("workflows-message"), "Execution retry queued. Attempt " + result.attemptNumber + " of " + result.maxAttempts + ".");
+          await loadWorkflows();
+        } catch (error) {
+          showMessage($("workflows-message"), error.message);
+          retry.disabled = false;
+        }
+      });
+      footer.append(retry);
+    }
     if (execution.status === "queued" && activeUser?.role === "owner") {
       const run = document.createElement("button");
       run.type = "button";

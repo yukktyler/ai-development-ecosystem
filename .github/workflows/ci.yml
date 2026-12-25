@@ -29,8 +29,6 @@ jobs:
           node --check public/i18n.js
       - name: Verify localization dictionary integrity
         run: npm run test:i18n
-      - name: Verify project-wide Thai language prohibition
-        run: npm run test:i18n
       - name: Verify free-tier Workers AI catalog safety
         run: npm run test:workers-ai-catalog
       - name: Verify fail-closed AI execution gate

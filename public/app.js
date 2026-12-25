@@ -1601,21 +1601,21 @@ function renderSecurityCenter(data) {
 }
 
 async function loadAuditSearch() {
-  const params=new URLSearchParams({days:$("audit-days")?.value||"30",outcome:$("audit-outcome")?.value||"all"});
+  const params=new URLSearchParams({days:$("audit-days")?.value||"30",source:$("audit-source")?.value||"all",level:$("audit-level")?.value||"all",outcome:$("audit-outcome")?.value||"all"});
   const action=$("audit-action")?.value.trim()||"",q=$("audit-search")?.value.trim()||"";
   if(action)params.set("action",action);if(q)params.set("q",q);
-  const data=await api("/api/security/audit?"+params.toString()),audit=$("security-audit");audit.replaceChildren();
-  for(const entry of data.auditLogs||[]){
-    const card=document.createElement("article");card.className="security-item";
-    const heading=document.createElement("strong");heading.textContent=entry.action;
-    const meta=document.createElement("span");meta.className="provider-meta";meta.textContent=entry.outcome+" · "+entry.created_at+" · "+entry.actor_type;
-    const detail=document.createElement("span");detail.className="provider-meta";detail.textContent=[entry.resource_type,entry.resource_id].filter(Boolean).join(" · ");
+  const data=await api("/api/security/timeline?"+params.toString()),audit=$("security-audit");audit.replaceChildren();
+  for(const entry of data.events||[]){
+    const card=document.createElement("article");card.className="security-item timeline-item";
+    const heading=document.createElement("strong");heading.textContent=entry.event_type||entry.message||"Event";
+    const meta=document.createElement("span");meta.className="provider-meta";meta.textContent=[entry.source,entry.level,entry.outcome,entry.created_at,entry.actor_type].filter(Boolean).join(" · ");
+    const detail=document.createElement("span");detail.className="provider-meta";detail.textContent=[entry.message,entry.project_name,entry.resource_type,entry.resource_id].filter(Boolean).join(" · ");
     card.append(heading,meta);if(detail.textContent)card.append(detail);audit.append(card);
   }
-  if(!(data.auditLogs||[]).length){const empty=document.createElement("p");empty.className="hint";empty.textContent="No audit events recorded yet.";audit.append(empty);}
+  if(!(data.events||[]).length){const empty=document.createElement("p");empty.className="hint";empty.textContent="No timeline events for these filters.";audit.append(empty);}
 }
 $("audit-filters")?.addEventListener("submit",async event=>{event.preventDefault();try{await loadAuditSearch();}catch(error){showMessage($("security-message"),error.message);}});
-$("audit-filter-clear")?.addEventListener("click",async()=>{$("audit-days").value="30";$("audit-action").value="";$("audit-outcome").value="all";$("audit-search").value="";try{await loadAuditSearch();}catch(error){showMessage($("security-message"),error.message);}});
+$("audit-filter-clear")?.addEventListener("click",async()=>{$("audit-days").value="30";$("audit-source").value="all";$("audit-level").value="all";$("audit-action").value="";$("audit-outcome").value="all";$("audit-search").value="";try{await loadAuditSearch();}catch(error){showMessage($("security-message"),error.message);}});
 
 async function loadSecurityCenter() {
   const data = await api("/api/security");

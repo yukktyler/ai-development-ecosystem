@@ -137,6 +137,7 @@ button{border:0;border-radius:14px;padding:13px 18px;background:linear-gradient(
 .audit-filters label{font-size:11px;color:#9aacc3}
 .audit-filters input,.audit-filters select{width:100%;min-width:0;border:1px solid #33445d;background:#101d30;color:#edf3ff;border-radius:11px;padding:10px;font:inherit;font-size:12px}
 .audit-filters .execution-filter-actions{grid-column:1/-1}
+.timeline-item{border-left:3px solid #52647d;padding-left:12px}
 @media(max-width:420px){.audit-filters{grid-template-columns:1fr}.audit-filters .execution-filter-actions{grid-column:auto}}
 .execution-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:end;gap:10px;margin:12px 0;padding:12px;border:1px solid #26364c;background:#0b1626;border-radius:15px}
 .execution-filters .field{display:grid;gap:6px;min-width:0}

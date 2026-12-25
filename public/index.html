@@ -255,6 +255,8 @@
               <div class="section-heading"><h3>Audit history</h3><span class="hint">Filtered · latest 200</span></div>
               <form id="audit-filters" class="audit-filters" role="search">
                 <div class="field"><label for="audit-days">Period</label><select id="audit-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+                <div class="field"><label for="audit-source">Event source</label><select id="audit-source"><option value="all">All sources</option><option value="security">Security</option><option value="execution">Execution</option></select></div>
+                <div class="field"><label for="audit-level">Severity</label><select id="audit-level"><option value="all">All levels</option><option value="info">Info</option><option value="warning">Warning</option><option value="error">Error</option></select></div>
                 <div class="field"><label for="audit-action">Event type</label><input id="audit-action" maxlength="80" placeholder="e.g. member.create" autocomplete="off" /></div>
                 <div class="field"><label for="audit-outcome">Outcome</label><select id="audit-outcome"><option value="all">All outcomes</option><option value="success">Success</option><option value="failure">Failure</option></select></div>
                 <div class="field"><label for="audit-search">Search</label><input id="audit-search" type="search" maxlength="80" placeholder="Search audit history" autocomplete="off" /></div>

@@ -1362,6 +1362,43 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
   if (!user) return json({ error: "Authentication required" }, 401);
   if (!["owner", "admin"].includes(user.role)) return json({ error: "Owner or Admin permission required" }, 403);
 
+  if (path === "/api/security/timeline" && request.method === "GET") {
+    const params = new URL(request.url).searchParams;
+    const requestedDays = Number(params.get("days") || 30);
+    const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
+    const source = ["all", "security", "execution"].includes(params.get("source") || "all") ? (params.get("source") || "all") : "all";
+    const level = ["all", "info", "warning", "error"].includes(params.get("level") || "all") ? (params.get("level") || "all") : "all";
+    const outcome = ["all", "success", "failure"].includes(params.get("outcome") || "all") ? (params.get("outcome") || "all") : "all";
+    const eventType = (params.get("action") || "").trim().slice(0, 80);
+    const search = (params.get("q") || "").trim().slice(0, 80);
+    const conditions = ["organization_id = ?", "created_at >= datetime('now', '-' || ? || ' days')"];
+    const bindings: Array<string | number> = [user.organization_id, String(days)];
+    if (source !== "all") { conditions.push("source = ?"); bindings.push(source); }
+    if (level !== "all") { conditions.push("level = ?"); bindings.push(level); }
+    if (outcome !== "all") { conditions.push("outcome = ?"); bindings.push(outcome); }
+    if (eventType) { conditions.push("event_type LIKE ?"); bindings.push("%" + eventType + "%"); }
+    if (search) {
+      conditions.push("(event_type LIKE ? OR message LIKE ? OR COALESCE(actor_type,'') LIKE ? OR COALESCE(actor_id,'') LIKE ? OR COALESCE(resource_id,'') LIKE ? OR COALESCE(project_name,'') LIKE ? OR COALESCE(metadata_json,'') LIKE ?)");
+      const term = "%" + search + "%";
+      bindings.push(term, term, term, term, term, term, term);
+    }
+    const sql = "WITH timeline AS (" +
+      " SELECT 'audit:' || id AS id, 'security' AS source, actor_type, actor_id, action AS event_type," +
+      " CASE outcome WHEN 'success' THEN 'info' WHEN 'failure' THEN 'error' ELSE 'warning' END AS level," +
+      " outcome, resource_type, resource_id, action AS message, metadata_json, created_at, NULL AS project_name, organization_id" +
+      " FROM audit_logs WHERE organization_id = ?" +
+      " UNION ALL" +
+      " SELECT 'execution:' || e.id AS id, 'execution' AS source, 'system' AS actor_type, NULL AS actor_id," +
+      " e.event_type, e.level, NULL AS outcome, 'execution' AS resource_type, e.execution_job_id AS resource_id," +
+      " e.message, e.metadata_json, e.created_at, p.name AS project_name, e.organization_id" +
+      " FROM execution_events e LEFT JOIN execution_jobs j ON j.id=e.execution_job_id AND j.organization_id=e.organization_id" +
+      " LEFT JOIN projects p ON p.id=j.project_id AND p.organization_id=j.organization_id WHERE e.organization_id = ?" +
+      ") SELECT id,source,actor_type,actor_id,event_type,level,outcome,resource_type,resource_id,message,metadata_json,created_at,project_name" +
+      " FROM timeline WHERE " + conditions.join(" AND ") + " ORDER BY created_at DESC,id DESC LIMIT 300";
+    const result = await env.DB.prepare(sql).bind(user.organization_id, user.organization_id, ...bindings).all();
+    return json({ success: true, events: result.results || [], filters: { days, source, level, outcome, action: eventType, q: search } });
+  }
+
   if (path === "/api/security/audit" && request.method === "GET") {
     const params = new URL(request.url).searchParams;
     const requestedDays = Number(params.get("days") || 30), days = [7,30,90].includes(requestedDays) ? requestedDays : 30;
@@ -1687,7 +1724,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "execution-reports-audit-search-20261225-2222"
+        releaseId: "unified-audit-execution-timeline-20261225-2310"
       });
     } catch {
       return json({

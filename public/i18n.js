@@ -180,6 +180,8 @@
       "Steps": "ជំហាន",
       "Owner setup is locked until the account owner configures the OWNER_BOOTSTRAP_KEY Worker secret. No default password or public setup key is provided.": "ការបង្កើត Owner ត្រូវបានចាក់សោ រហូតដល់ម្ចាស់គណនីកំណត់ Worker Secret OWNER_BOOTSTRAP_KEY។ មិនមានពាក្យសម្ងាត់លំនាំដើម ឬ Setup Key សាធារណៈទេ។",
       "Member permissions updated.": "បានធ្វើបច្ចុប្បន្នភាពសិទ្ធិសមាជិក។"
+,
+      "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "លំនាំដើមសុវត្ថិភាព៖ AI Execution បិទ, Paid Models បិទ, ការអនុម័តបើក និងថវិកា $0។ គោលការណ៍ថវិកានឹងត្រូវបានអនុវត្តដោយ Agent Runtime នាពេលអនាគត មុនពេលហៅ Provider។"
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -347,6 +349,8 @@
       "Steps": "步骤",
       "Owner setup is locked until the account owner configures the OWNER_BOOTSTRAP_KEY Worker secret. No default password or public setup key is provided.": "所有者初始化已锁定，直到账户所有者配置 OWNER_BOOTSTRAP_KEY Worker 密钥。系统不提供默认密码或公开初始化密钥。",
       "Member permissions updated.": "成员权限已更新。"
+,
+      "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "安全默认设置：AI 执行关闭、付费模型关闭、审批开启、预算为 $0。未来的代理运行时将在调用提供商前强制执行预算策略。"
     }
   };
   const supported = new Set(["en","km","zh"]);
@@ -376,6 +380,8 @@
       [/^Created (.+) · started (.+) · expires (.+)$/, (name, started, expires) => current === "km" ? `បង្កើត ${name} · ចាប់ផ្តើម ${started} · ផុតកំណត់ ${expires}` : `创建于 ${name} · 开始于 ${started} · 到期 ${expires}`],
       [/^(.+) · stored encrypted, not verified$/, name => current === "km" ? `${name} · បានអ៊ិនគ្រីបរក្សាទុក មិនទាន់ផ្ទៀងផ្ទាត់` : `${name} · 已加密保存，尚未验证`],
       [/^(.+)\\. No AI execution was started\\.$/, message => current === "km" ? `${message}។ មិនមាន AI Execution ត្រូវបានចាប់ផ្តើមទេ។` : `${message}。未启动 AI 执行。`],,
+      [/^Created @(.+)\\. Share the temporary password securely; it is not shown again\\.$/, name => current === "km" ? `បានបង្កើត @${name}។ សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនបង្ហាញម្តងទៀតទេ។` : `已创建 @${name}。请安全地分享临时密码；该密码不会再次显示。`],
+      [/^Revoked (\\d+) session\\(s\\)\\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],,
       [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`]
     ];
     for (const [pattern, render] of patterns) {

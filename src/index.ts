@@ -1639,7 +1639,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "analytics-release-20261225-1514"
+        releaseId: "execution-history-filters-20261225-1520"
       });
     } catch {
       return json({

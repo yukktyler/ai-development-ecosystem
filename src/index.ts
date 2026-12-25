@@ -138,7 +138,6 @@ async function createSession(env: Env, userId: string): Promise<{ token: string;
 }
 
 async function pruneAuthRecords(env: Env, nowSeconds: number): Promise<void> {
-  const expiredBefore = new Date((nowSeconds - 86400) * 1000).toISOString();
   const staleAttemptBefore = nowSeconds - 86400;
   await env.DB.batch([
     env.DB.prepare("DELETE FROM auth_sessions WHERE expires_at <= ?").bind(new Date(nowSeconds * 1000).toISOString()),

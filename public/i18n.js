@@ -266,6 +266,20 @@
       "Completed · Failed (bar lengths use daily total)": "បានបញ្ចប់ · បរាជ័យ (ប្រវែងរបារផ្អែកលើចំនួនសរុបប្រចាំថ្ងៃ)",
       "Daily execution trend chart": "ក្រាហ្វនិន្នាការ Execution ប្រចាំថ្ងៃ",
       "Duration:": "រយៈពេល៖"
+      "Export CSV": "នាំចេញ CSV",
+      "Owner only · up to 1,000 rows": "Owner ប៉ុណ្ណោះ · រហូតដល់ 1,000 ជួរ",
+      "Filtered · latest 200": "បានត្រង · 200 ចុងក្រោយ",
+      "Period": "រយៈពេល",
+      "Event type": "ប្រភេទព្រឹត្តិការណ៍",
+      "e.g. member.create": "ឧ. member.create",
+      "Outcome": "លទ្ធផល",
+      "All outcomes": "គ្រប់លទ្ធផល",
+      "Success": "ជោគជ័យ",
+      "Failure": "បរាជ័យ",
+      "Denied": "ត្រូវបានបដិសេធ",
+      "Search": "ស្វែងរក",
+      "Search audit history": "ស្វែងរកប្រវត្តិសវនកម្ម",
+      "Audit history": "ប្រវត្តិសវនកម្ម",
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -523,6 +537,20 @@
       "Completed · Failed (bar lengths use daily total)": "已完成 · 失败（条形长度按每日总数显示）",
       "Daily execution trend chart": "每日执行趋势图",
       "Duration:": "耗时："
+      "Export CSV": "导出 CSV",
+      "Owner only · up to 1,000 rows": "仅所有者 · 最多 1,000 行",
+      "Filtered · latest 200": "已筛选 · 最近 200 条",
+      "Period": "时间范围",
+      "Event type": "事件类型",
+      "e.g. member.create": "例如 member.create",
+      "Outcome": "结果",
+      "All outcomes": "所有结果",
+      "Success": "成功",
+      "Failure": "失败",
+      "Denied": "已拒绝",
+      "Search": "搜索",
+      "Search audit history": "搜索审计记录",
+      "Audit history": "审计记录",
     }
   };
   const supported = new Set(["en","km","zh"]);

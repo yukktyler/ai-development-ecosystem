@@ -38,6 +38,7 @@ function showWorkspace(user) {
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
   $("user-handle").textContent = `@${user.username}`;
   $("open-security").hidden = !["owner", "admin"].includes(user.role);
+  if ($("execution-export")) $("execution-export").disabled = user.role !== "owner";
 }
 
 function showLogin() {
@@ -1353,6 +1354,17 @@ function renderExecutionQueue(executions, monitoring) {
   }
 }
 
+async function exportExecutionReport() {
+  const params = new URLSearchParams({days:$("execution-days")?.value||"30",status:$("execution-status")?.value||"all"});
+  const projectId=$("execution-project")?.value||"",q=$("execution-search")?.value.trim()||"";
+  if(projectId)params.set("projectId",projectId);if(q)params.set("q",q);
+  const response=await fetch("/api/executions/export?"+params.toString(),{credentials:"same-origin"});
+  if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||"CSV export failed");}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="execution-report-"+params.get("days")+"d.csv";document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+}
+$("execution-export")?.addEventListener("click",async()=>{const button=$("execution-export");button.disabled=true;try{await exportExecutionReport();}catch(error){showMessage($("workflows-message"),error.message);}finally{button.disabled=activeUser?.role!=="owner";}});
+
 async function loadExecutionQueue() {
   const days = $("execution-days")?.value || "30";
   const status = $("execution-status")?.value || "all";
@@ -1588,9 +1600,27 @@ function renderSecurityCenter(data) {
   }
 }
 
+async function loadAuditSearch() {
+  const params=new URLSearchParams({days:$("audit-days")?.value||"30",outcome:$("audit-outcome")?.value||"all"});
+  const action=$("audit-action")?.value.trim()||"",q=$("audit-search")?.value.trim()||"";
+  if(action)params.set("action",action);if(q)params.set("q",q);
+  const data=await api("/api/security/audit?"+params.toString()),audit=$("security-audit");audit.replaceChildren();
+  for(const entry of data.auditLogs||[]){
+    const card=document.createElement("article");card.className="security-item";
+    const heading=document.createElement("strong");heading.textContent=entry.action;
+    const meta=document.createElement("span");meta.className="provider-meta";meta.textContent=entry.outcome+" · "+entry.created_at+" · "+entry.actor_type;
+    const detail=document.createElement("span");detail.className="provider-meta";detail.textContent=[entry.resource_type,entry.resource_id].filter(Boolean).join(" · ");
+    card.append(heading,meta);if(detail.textContent)card.append(detail);audit.append(card);
+  }
+  if(!(data.auditLogs||[]).length){const empty=document.createElement("p");empty.className="hint";empty.textContent="No audit events recorded yet.";audit.append(empty);}
+}
+$("audit-filters")?.addEventListener("submit",async event=>{event.preventDefault();try{await loadAuditSearch();}catch(error){showMessage($("security-message"),error.message);}});
+$("audit-filter-clear")?.addEventListener("click",async()=>{$("audit-days").value="30";$("audit-action").value="";$("audit-outcome").value="all";$("audit-search").value="";try{await loadAuditSearch();}catch(error){showMessage($("security-message"),error.message);}});
+
 async function loadSecurityCenter() {
   const data = await api("/api/security");
   renderSecurityCenter(data);
+  await loadAuditSearch();
   const canCreatePrivileged = activeUser?.role === "owner";
   for (const option of $("security-role").options) {
     option.disabled = ["admin","owner"].includes(option.value) && !canCreatePrivileged;

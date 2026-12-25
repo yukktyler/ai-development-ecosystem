@@ -197,6 +197,7 @@
               <div class="field execution-search-field"><label for="execution-search">Search project or workflow</label><input id="execution-search" type="search" maxlength="80" placeholder="Search history" autocomplete="off"></div>
               <div class="execution-filter-actions"><button id="execution-filter-apply" type="submit" class="primary">Apply filters</button><button id="execution-filter-clear" type="button" class="secondary">Clear</button></div>
             </form>
+            <div class="execution-export-actions"><button id="execution-export" class="secondary" type="button">Export CSV</button><span class="hint">Owner only · up to 1,000 rows</span></div>
             <div id="execution-monitoring" aria-live="polite"></div>
             <section id="execution-analytics" class="execution-analytics hidden" aria-label="Execution analytics"></section>
             <div id="execution-list" class="workflow-list"></div>
@@ -251,8 +252,15 @@
               <div id="security-sessions" class="security-list"></div>
             </section>
             <section>
-              <div class="section-heading"><h3>Audit history</h3><span class="hint">Latest 100</span></div>
-              <div id="security-audit" class="security-list"></div>
+              <div class="section-heading"><h3>Audit history</h3><span class="hint">Filtered · latest 200</span></div>
+              <form id="audit-filters" class="audit-filters" role="search">
+                <div class="field"><label for="audit-days">Period</label><select id="audit-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+                <div class="field"><label for="audit-action">Event type</label><input id="audit-action" maxlength="80" placeholder="e.g. member.create" autocomplete="off" /></div>
+                <div class="field"><label for="audit-outcome">Outcome</label><select id="audit-outcome"><option value="all">All outcomes</option><option value="success">Success</option><option value="failure">Failure</option><option value="denied">Denied</option></select></div>
+                <div class="field"><label for="audit-search">Search</label><input id="audit-search" type="search" maxlength="80" placeholder="Search audit history" autocomplete="off" /></div>
+                <div class="execution-filter-actions"><button type="submit" class="primary">Search</button><button id="audit-filter-clear" type="button" class="secondary">Clear</button></div>
+              </form>
+              <div id="security-audit" class="security-list" aria-live="polite"></div>
             </section>
           </div>
         </section>

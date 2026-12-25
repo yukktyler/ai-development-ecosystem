@@ -740,9 +740,43 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
   return json({ error: "Not found" }, 404);
 }
 
+function csvCell(value: unknown): string {
+  let text = value === null || value === undefined ? "" : String(value);
+  if (/^[\u0000-\u0020]*[=+\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
 async function handleExecutions(request: Request, env: Env, path: string): Promise<Response> {
   const user = await currentUser(request, env);
   if (!user) return json({ error: "Authentication required" }, 401);
+  if (path === "/api/executions/export" && request.method === "GET") {
+    if (user.role !== "owner") return json({ error: "Owner permission required to export execution reports." }, 403);
+    const params = new URL(request.url).searchParams;
+    const requestedDays = Number(params.get("days") || 30);
+    const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
+    const status = params.get("status") || "all", projectId = params.get("projectId") || "";
+    const search = (params.get("q") || "").trim().slice(0, 80);
+    const conditions = ["j.organization_id = ?", "j.created_at >= datetime('now', '-' || ? || ' days')"];
+    const bindings: Array<string | number> = [user.organization_id, String(days)];
+    if (["queued","running","completed","failed","cancelled"].includes(status)) { conditions.push("j.status = ?"); bindings.push(status); }
+    if (/^[0-9a-f-]{36}$/i.test(projectId)) { conditions.push("j.project_id = ?"); bindings.push(projectId); }
+    if (search) { conditions.push("(p.name LIKE ? OR w.workflow_type LIKE ?)"); bindings.push("%" + search + "%", "%" + search + "%"); }
+    const result = await env.DB.prepare(
+      "SELECT j.id, p.name AS project_name, w.workflow_type AS workflow_name, j.status, j.execution_mode, j.attempt_count, j.retry_count, j.created_at, j.started_at, j.finished_at, " +
+      "(SELECT a.status FROM execution_attempts a WHERE a.execution_job_id=j.id AND a.organization_id=j.organization_id ORDER BY a.attempt_number DESC LIMIT 1) AS latest_attempt_status, " +
+      "(SELECT a.duration_ms FROM execution_attempts a WHERE a.execution_job_id=j.id AND a.organization_id=j.organization_id ORDER BY a.attempt_number DESC LIMIT 1) AS latest_attempt_duration_ms " +
+      "FROM execution_jobs j JOIN projects p ON p.id=j.project_id AND p.organization_id=j.organization_id JOIN workflow_runs w ON w.id=j.workflow_run_id WHERE " +
+      conditions.join(" AND ") + " ORDER BY j.created_at DESC LIMIT 1000"
+    ).bind(...bindings).all<Record<string, unknown>>();
+    const columns = ["Execution ID","Project","Workflow","Status","Mode","Attempts","Retries","Created at","Started at","Finished at","Latest attempt status","Latest attempt duration ms"];
+    const rows = (result.results || []).map(row => [row.id,row.project_name,row.workflow_name,row.status,row.execution_mode,row.attempt_count,row.retry_count,row.created_at,row.started_at,row.finished_at,row.latest_attempt_status,row.latest_attempt_duration_ms]);
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+    return new Response("\uFEFF" + csv, { status: 200, headers: {
+      "Content-Type":"text/csv; charset=utf-8","Content-Disposition":"attachment; filename=\"execution-report-" + days + "d.csv\"",
+      "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"
+    }});
+  }
+
   if (path === "/api/executions/monitoring" && request.method === "GET") {
     const metrics = await env.DB.prepare(
       `SELECT
@@ -1328,6 +1362,20 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
   if (!user) return json({ error: "Authentication required" }, 401);
   if (!["owner", "admin"].includes(user.role)) return json({ error: "Owner or Admin permission required" }, 403);
 
+  if (path === "/api/security/audit" && request.method === "GET") {
+    const params = new URL(request.url).searchParams;
+    const requestedDays = Number(params.get("days") || 30), days = [7,30,90].includes(requestedDays) ? requestedDays : 30;
+    const action = (params.get("action") || "").trim().slice(0,80), outcome = params.get("outcome") || "all";
+    const search = (params.get("q") || "").trim().slice(0,80);
+    const conditions = ["organization_id = ?","created_at >= datetime('now', '-' || ? || ' days')"];
+    const bindings: Array<string | number> = [user.organization_id,String(days)];
+    if(action){conditions.push("action = ?");bindings.push(action);}
+    if(["success","failure","denied"].includes(outcome)){conditions.push("outcome = ?");bindings.push(outcome);}
+    if(search){conditions.push("(action LIKE ? OR actor_type LIKE ? OR COALESCE(resource_type,'') LIKE ? OR COALESCE(resource_id,'') LIKE ? OR COALESCE(metadata_json,'') LIKE ?)");const term="%"+search+"%";bindings.push(term,term,term,term,term);}
+    const result = await env.DB.prepare("SELECT id,actor_type,actor_id,action,resource_type,resource_id,outcome,metadata_json,created_at FROM audit_logs WHERE "+conditions.join(" AND ")+" ORDER BY created_at DESC LIMIT 200").bind(...bindings).all();
+    return json({success:true,auditLogs:result.results||[],filters:{days,action,outcome,q:search}});
+  }
+
   if (path === "/api/security" && request.method === "GET") {
     const [members, sessions, logs] = await Promise.all([
       env.DB.prepare(
@@ -1639,7 +1687,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "execution-history-filters-20261225-1520"
+        releaseId: "execution-reports-audit-search-20261225-2222"
       });
     } catch {
       return json({

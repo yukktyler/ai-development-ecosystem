@@ -344,7 +344,9 @@ function parseRepositoryUrl(value: unknown): { url: string; provider: string } |
   if (typeof value !== "string") return false;
   const safe = safeProviderEndpoint(value);
   if (!safe) return false;
-  const host = new URL(safe).hostname.toLowerCase();
+  const repositoryUrl = new URL(safe);
+  if (repositoryUrl.pathname.split("/").filter(Boolean).length < 2) return false;
+  const host = repositoryUrl.hostname.toLowerCase();
   const provider = host === "github.com" ? "github"
     : host === "gitlab.com" ? "gitlab"
     : host === "bitbucket.org" ? "bitbucket"
@@ -389,7 +391,10 @@ async function handleProjects(request: Request, env: Env, path: string): Promise
     const projectType = typeof body.projectType === "string" ? body.projectType : "website";
     const defaultLanguage = typeof body.defaultLanguage === "string" ? body.defaultLanguage : "en";
     const status = "planning";
-    const visibility = body.visibility === "public" ? "public" : "private";
+    const visibility = "private";
+    if (body.visibility !== undefined && body.visibility !== "private") {
+      return json({ error: "Public project sharing is not enabled yet." }, 400);
+    }
     const defaultBranch = typeof body.defaultBranch === "string" ? body.defaultBranch.trim() : "main";
     const repository = parseRepositoryUrl(body.repositoryUrl);
 
@@ -448,7 +453,7 @@ async function handleProjects(request: Request, env: Env, path: string): Promise
         typeof projectType !== "string" || !PROJECT_TYPES.has(projectType) ||
         typeof defaultLanguage !== "string" || !PROJECT_LANGUAGES.has(defaultLanguage) ||
         typeof status !== "string" || !PROJECT_STATUSES.has(status) ||
-        typeof visibility !== "string" || !["private", "public"].includes(visibility) ||
+        typeof visibility !== "string" || visibility !== "private" ||
         typeof defaultBranch !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(defaultBranch) || defaultBranch.includes("..") ||
         repository === false) {
       return json({ error: "One or more project fields are invalid." }, 400);

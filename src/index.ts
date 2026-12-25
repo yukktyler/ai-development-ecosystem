@@ -137,6 +137,15 @@ async function createSession(env: Env, userId: string): Promise<{ token: string;
   return { token, expiresAt };
 }
 
+async function pruneAuthRecords(env: Env, nowSeconds: number): Promise<void> {
+  const expiredBefore = new Date((nowSeconds - 86400) * 1000).toISOString();
+  const staleAttemptBefore = nowSeconds - 86400;
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM auth_sessions WHERE expires_at <= ?").bind(new Date(nowSeconds * 1000).toISOString()),
+    env.DB.prepare("DELETE FROM auth_login_attempts WHERE updated_at < ?").bind(staleAttemptBefore)
+  ]);
+}
+
 async function currentUser(request: Request, env: Env): Promise<UserRow | null> {
   const token = parseCookie(request, SESSION_COOKIE);
   if (!token) return null;
@@ -216,6 +225,7 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     const attemptKey = await digest(`${ip}:${username}`);
     const now = Math.floor(Date.now() / 1000);
+    await pruneAuthRecords(env, now);
 
     // Increment the attempt counter atomically so concurrent requests cannot bypass the limit.
     await env.DB.prepare(
@@ -300,27 +310,31 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
+    try {
+      const url = new URL(request.url);
 
-    if (url.pathname.startsWith("/api/")) {
-      return handleApi(request, env);
+      if (url.pathname.startsWith("/api/")) {
+        return await handleApi(request, env);
+      }
+
+      const response = await env.ASSETS.fetch(request);
+      const headers = new Headers(response.headers);
+      headers.set("X-Content-Type-Options", "nosniff");
+      headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      headers.set("X-Frame-Options", "DENY");
+      headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+      headers.set(
+        "Content-Security-Policy",
+        "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+      );
+
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
+    } catch {
+      return json({ error: "Service temporarily unavailable" }, 503, { "Retry-After": "5" });
     }
-
-    const response = await env.ASSETS.fetch(request);
-    const headers = new Headers(response.headers);
-    headers.set("X-Content-Type-Options", "nosniff");
-    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    headers.set("X-Frame-Options", "DENY");
-    headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    headers.set(
-      "Content-Security-Policy",
-      "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
-    );
-
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers
-    });
   }
 } satisfies ExportedHandler<Env>;

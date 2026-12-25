@@ -38,7 +38,8 @@ function showWorkspace(user) {
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
   $("user-handle").textContent = `@${user.username}`;
   $("open-security").hidden = !["owner", "admin"].includes(user.role);
-  if ($("execution-export")) $("execution-export").disabled = user.role !== "owner";\n  loadAssistant().catch(error => showMessage($("assistant-message"), error.message));
+  if ($("execution-export")) $("execution-export").disabled = user.role !== "owner";
+  loadAssistant().catch(error => showMessage($("assistant-message"), error.message));
 }
 
 function showLogin() {

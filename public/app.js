@@ -24,6 +24,7 @@ function showWorkspace(user) {
   loginPanel.classList.add("hidden");
   setupPanel.classList.add("hidden");
   dashboard.classList.remove("hidden");
+  $("provider-center").classList.add("hidden");
   $("hero").classList.add("hidden");
   $("foundation").classList.add("hidden");
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
@@ -32,6 +33,7 @@ function showWorkspace(user) {
 
 function showLogin() {
   dashboard.classList.add("hidden");
+  $("provider-center").classList.add("hidden");
   $("hero").classList.remove("hidden");
   $("foundation").classList.remove("hidden");
   setupPanel.classList.add("hidden");
@@ -110,6 +112,171 @@ $("logout").addEventListener("click", async () => {
   try { await api("/api/auth/logout", { method: "POST", body: "{}" }); } catch (_) {}
   showLogin();
   $("login-password").value = "";
+});
+
+let providerCache = [];
+
+function renderProviders(providers) {
+  const list = $("provider-list");
+  list.replaceChildren();
+  for (const provider of providers) {
+    const item = document.createElement("div");
+    item.className = "provider-item";
+    const details = document.createElement("div");
+    details.className = "provider-item-details";
+    const name = document.createElement("strong");
+    name.textContent = provider.name;
+    const meta = document.createElement("span");
+    meta.className = "provider-meta";
+    meta.textContent = provider.free_first
+      ? "Free-first · binding required"
+      : provider.connected
+        ? "Credential saved · not verified"
+        : provider.requires_api_key
+          ? "Not connected"
+          : "No API key required";
+    details.append(name, meta);
+    const actions = document.createElement("div");
+    actions.className = "provider-item-actions";
+    if (provider.docs_url) {
+      const docs = document.createElement("a");
+      docs.href = provider.docs_url;
+      docs.target = "_blank";
+      docs.rel = "noopener noreferrer";
+      docs.textContent = "Docs";
+      actions.append(docs);
+    }
+    if (provider.requires_api_key) {
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.className = "secondary small-button";
+      choose.textContent = provider.connected ? "Add key" : "Connect";
+      choose.addEventListener("click", () => {
+        $("provider-select").value = provider.id;
+        updateProviderForm();
+        $("provider-api-key").focus();
+      });
+      actions.append(choose);
+    }
+    item.append(details, actions);
+    list.append(item);
+  }
+}
+
+function renderCredentials(credentials) {
+  const list = $("credential-list");
+  list.replaceChildren();
+  if (!credentials.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No provider keys saved yet.";
+    list.append(empty);
+    return;
+  }
+  for (const credential of credentials) {
+    const item = document.createElement("div");
+    item.className = "credential-item";
+    const details = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = credential.provider_name + " · " + credential.label;
+    const hint = document.createElement("span");
+    hint.className = "provider-meta";
+    hint.textContent = (credential.secret_hint || "Key saved") + " · stored encrypted, not verified";
+    details.append(name, hint);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "secondary small-button";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", async () => {
+      if (!window.confirm("Remove this saved provider credential?")) return;
+      try {
+        await api("/api/providers/credentials/" + encodeURIComponent(credential.id), { method: "DELETE" });
+        showMessage($("provider-message"), "Credential removed.");
+        await loadProviderCenter();
+      } catch (error) {
+        showMessage($("provider-message"), error.message);
+      }
+    });
+    item.append(details, remove);
+    list.append(item);
+  }
+}
+
+function updateProviderForm() {
+  const provider = providerCache.find(item => item.id === $("provider-select").value);
+  const needsEndpoint = !!provider?.requires_custom_endpoint;
+  $("provider-endpoint-field").classList.toggle("hidden", !needsEndpoint);
+  $("provider-api-base").required = needsEndpoint;
+  $("provider-form-note").textContent = needsEndpoint
+    ? "This provider requires its public HTTPS endpoint. Keys are encrypted with AES-256-GCM before storage; no model request is made."
+    : "Keys are encrypted with AES-256-GCM before storage. Saving a key does not call the provider or incur model usage.";
+}
+
+async function loadProviderCenter() {
+  const [providerData, credentialData] = await Promise.all([
+    api("/api/providers"),
+    api("/api/providers/credentials")
+  ]);
+  providerCache = providerData.providers || [];
+  renderProviders(providerCache);
+  renderCredentials(credentialData.credentials || []);
+  const select = $("provider-select");
+  const previous = select.value;
+  select.replaceChildren();
+  for (const provider of providerCache.filter(item => item.requires_api_key)) {
+    const option = document.createElement("option");
+    option.value = provider.id;
+    option.textContent = provider.name;
+    select.append(option);
+  }
+  if (providerCache.some(item => item.id === previous && item.requires_api_key)) select.value = previous;
+  updateProviderForm();
+}
+
+$("open-providers").addEventListener("click", async () => {
+  $("dashboard").classList.add("hidden");
+  $("provider-center").classList.remove("hidden");
+  showMessage($("provider-message"), "Loading providers…");
+  try {
+    await loadProviderCenter();
+    showMessage($("provider-message"), "Provider registry loaded. No AI calls have been made.");
+  } catch (error) {
+    showMessage($("provider-message"), error.message);
+  }
+});
+
+$("provider-back").addEventListener("click", () => {
+  $("provider-center").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+});
+
+$("provider-select").addEventListener("change", updateProviderForm);
+
+$("provider-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const apiKey = $("provider-api-key").value;
+  const payload = {
+    providerId: $("provider-select").value,
+    label: $("provider-label").value,
+    apiKey,
+    apiBaseUrl: $("provider-api-base").value
+  };
+  $("provider-api-key").value = "";
+  const submit = $("save-provider-key");
+  submit.disabled = true;
+  showMessage($("provider-message"), "Encrypting and saving credential…");
+  try {
+    await api("/api/providers/credentials", { method: "POST", body: JSON.stringify(payload) });
+    $("provider-form").reset();
+    $("provider-label").value = "Primary";
+    $("provider-api-base").value = "";
+    await loadProviderCenter();
+    showMessage($("provider-message"), "Credential saved encrypted. Provider connection has not been tested.");
+  } catch (error) {
+    showMessage($("provider-message"), error.message);
+  } finally {
+    submit.disabled = false;
+  }
 });
 
 initialize();

@@ -746,7 +746,8 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
   if (path === "/api/executions" && request.method === "GET") {
     const result = await env.DB.prepare(
       `SELECT j.id, j.project_id, j.workflow_run_id, j.status, j.execution_mode,
-              j.attempt_count, j.created_at, j.started_at, j.finished_at,
+              j.attempt_count, j.retry_count, j.max_attempts, j.timeout_seconds,
+              j.next_retry_at, j.lease_expires_at, j.created_at, j.started_at, j.finished_at,
               p.name AS project_name, w.workflow_type AS workflow_name
        FROM execution_jobs j JOIN projects p ON p.id = j.project_id
        JOIN workflow_runs w ON w.id = j.workflow_run_id
@@ -770,7 +771,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
          ORDER BY created_at ASC, rowid ASC LIMIT 200`
       ).bind(job.id, user.organization_id).all(),
       env.DB.prepare(
-        `SELECT id, attempt_number, status, started_at, finished_at, error_json
+        `SELECT id, attempt_number, status, started_at, finished_at, duration_ms, retryable, error_json
          FROM execution_attempts
          WHERE execution_job_id = ? AND organization_id = ?
          ORDER BY attempt_number DESC LIMIT 50`

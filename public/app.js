@@ -29,6 +29,7 @@ function showWorkspace(user) {
   $("dashboard-home").classList.remove("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
   $("hero").classList.add("hidden");
   $("foundation").classList.add("hidden");
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
@@ -39,6 +40,7 @@ function showLogin() {
   dashboard.classList.add("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
   $("hero").classList.remove("hidden");
   $("foundation").classList.remove("hidden");
   setupPanel.classList.add("hidden");
@@ -243,6 +245,8 @@ $("open-providers").addEventListener("click", async () => {
   $("dashboard").classList.remove("hidden");
   $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.remove("hidden");
+  $("usage-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
   showMessage($("provider-message"), "Loading providers…");
   try {
     await loadProviderCenter();
@@ -287,6 +291,139 @@ $("provider-form").addEventListener("submit", async (event) => {
   }
 });
 
+function projectTypeLabel(value) {
+  return String(value || "website").replaceAll("_", " ");
+}
+
+function renderProjects(projects) {
+  const list = $("project-list");
+  list.replaceChildren();
+  $("project-count").textContent = projects.length + (projects.length === 1 ? " project" : " projects");
+  if (!projects.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No projects yet. Create your first workspace to start organizing code and tasks.";
+    list.append(empty);
+    return;
+  }
+  for (const project of projects) {
+    const card = document.createElement("article");
+    card.className = "project-item";
+    const header = document.createElement("div");
+    header.className = "project-item-heading";
+    const titleBlock = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = project.name;
+    const meta = document.createElement("span");
+    meta.className = "provider-meta";
+    meta.textContent = projectTypeLabel(project.project_type) + " · " + project.default_language + " · " + project.visibility;
+    titleBlock.append(title, meta);
+    const status = document.createElement("span");
+    status.className = "project-status status-" + project.status;
+    status.textContent = project.status;
+    header.append(titleBlock, status);
+    const description = document.createElement("p");
+    description.className = "project-description";
+    description.textContent = project.description || "No description provided.";
+    const stats = document.createElement("div");
+    stats.className = "project-stats";
+    for (const [label, value] of [["Tasks", project.task_count], ["Artifacts", project.artifact_count], ["Workflow runs", project.workflow_run_count]]) {
+      const stat = document.createElement("span");
+      stat.textContent = label + ": " + Number(value || 0);
+      stats.append(stat);
+    }
+    const footer = document.createElement("div");
+    footer.className = "project-item-footer";
+    if (project.repository_url) {
+      const repo = document.createElement("a");
+      repo.href = project.repository_url;
+      repo.target = "_blank";
+      repo.rel = "noopener noreferrer";
+      repo.textContent = project.repository_provider + " · " + project.default_branch;
+      footer.append(repo);
+    } else {
+      const noRepo = document.createElement("span");
+      noRepo.className = "provider-meta";
+      noRepo.textContent = "No repository linked";
+      footer.append(noRepo);
+    }
+    if (["owner", "admin"].includes(activeUser?.role) && project.status !== "archived") {
+      const archive = document.createElement("button");
+      archive.type = "button";
+      archive.className = "secondary small-button";
+      archive.textContent = "Archive";
+      archive.addEventListener("click", async () => {
+        if (!window.confirm("Archive project “" + project.name + "”? Its tasks and artifacts will be retained.")) return;
+        try {
+          await api("/api/projects/" + encodeURIComponent(project.id), { method: "PATCH", body: JSON.stringify({ status: "archived" }) });
+          showMessage($("projects-message"), "Project archived. Its data has been retained.");
+          await loadProjects();
+        } catch (error) {
+          showMessage($("projects-message"), error.message);
+        }
+      });
+      footer.append(archive);
+    }
+    card.append(header, description, stats, footer);
+    list.append(card);
+  }
+}
+
+async function loadProjects() {
+  const data = await api("/api/projects");
+  renderProjects(data.projects || []);
+  const canCreate = ["owner", "admin", "developer"].includes(activeUser?.role);
+  for (const control of $("project-form").querySelectorAll("input,textarea,select,button")) control.disabled = !canCreate;
+  if (!canCreate) showMessage($("projects-message"), "Read-only: your role cannot create or update projects.");
+}
+
+$("open-projects").addEventListener("click", async () => {
+  $("dashboard").classList.remove("hidden");
+  $("dashboard-home").classList.add("hidden");
+  $("provider-center").classList.add("hidden");
+  $("usage-center").classList.add("hidden");
+  $("projects-center").classList.remove("hidden");
+  showMessage($("projects-message"), "Loading projects…");
+  try {
+    await loadProjects();
+    if (["owner", "admin", "developer"].includes(activeUser?.role)) showMessage($("projects-message"), "Projects are isolated to your organization.");
+  } catch (error) {
+    showMessage($("projects-message"), error.message);
+  }
+});
+
+$("projects-back").addEventListener("click", () => {
+  $("projects-center").classList.add("hidden");
+  $("dashboard-home").classList.remove("hidden");
+});
+
+$("project-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = $("create-project");
+  submit.disabled = true;
+  showMessage($("projects-message"), "Creating project…");
+  const payload = {
+    name: $("project-name").value,
+    description: $("project-description").value,
+    projectType: $("project-type").value,
+    defaultLanguage: $("project-language").value,
+    repositoryUrl: $("project-repository").value,
+    defaultBranch: $("project-branch").value,
+    visibility: $("project-visibility").value
+  };
+  try {
+    await api("/api/projects", { method: "POST", body: JSON.stringify(payload) });
+    $("project-form").reset();
+    $("project-branch").value = "main";
+    await loadProjects();
+    showMessage($("projects-message"), "Project created. No repository was cloned and no external API was called.");
+  } catch (error) {
+    showMessage($("projects-message"), error.message);
+  } finally {
+    submit.disabled = !["owner", "admin", "developer"].includes(activeUser?.role);
+  }
+});
+
 function money(value) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(value || 0));
 }
@@ -317,6 +454,7 @@ $("open-usage").addEventListener("click", async () => {
   $("dashboard").classList.remove("hidden");
   $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
   $("usage-center").classList.remove("hidden");
   showMessage($("usage-message"), "Loading usage policy…");
   try {

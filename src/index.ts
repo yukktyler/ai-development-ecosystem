@@ -178,6 +178,33 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     if (!env.OWNER_BOOTSTRAP_KEY) return json({ error: "Owner bootstrap is not configured. Set OWNER_BOOTSTRAP_KEY in Worker secrets." }, 503);
     const body = await readJson(request);
     if (!body) return json({ error: "Invalid JSON request" }, 400);
+
+    // Limit bootstrap-key guesses per source IP before doing the expensive key comparison.
+    const bootstrapIp = request.headers.get("CF-Connecting-IP") || "unknown";
+    const bootstrapNow = Math.floor(Date.now() / 1000);
+    const bootstrapAttemptKey = await digest(`bootstrap:${bootstrapIp}`);
+    await env.DB.prepare(
+      `INSERT INTO auth_login_attempts (attempt_key, attempt_count, window_started_at, updated_at)
+       VALUES (?, 1, ?, ?)
+       ON CONFLICT(attempt_key) DO UPDATE SET
+         attempt_count = CASE
+           WHEN excluded.window_started_at - auth_login_attempts.window_started_at >= 900 THEN 1
+           ELSE auth_login_attempts.attempt_count + 1
+         END,
+         window_started_at = CASE
+           WHEN excluded.window_started_at - auth_login_attempts.window_started_at >= 900 THEN excluded.window_started_at
+           ELSE auth_login_attempts.window_started_at
+         END,
+         updated_at = excluded.updated_at`
+    ).bind(bootstrapAttemptKey, bootstrapNow, bootstrapNow).run();
+    const bootstrapAttempt = await env.DB.prepare(
+      "SELECT attempt_count, window_started_at FROM auth_login_attempts WHERE attempt_key = ?"
+    ).bind(bootstrapAttemptKey).first<{ attempt_count: number; window_started_at: number }>();
+    if ((bootstrapAttempt?.attempt_count || 0) > 5) {
+      const retryAfter = Math.max(1, 900 - (bootstrapNow - (bootstrapAttempt?.window_started_at || bootstrapNow)));
+      return json({ error: "Too many setup attempts. Please try again later." }, 429, { "Retry-After": String(retryAfter) });
+    }
+
     const key = typeof body.bootstrapKey === "string" ? body.bootstrapKey : "";
     const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
@@ -206,6 +233,7 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     ]);
     const created = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first<{ id: string }>();
     if (!created) return json({ error: "Owner setup has already been completed." }, 409);
+    await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?").bind(bootstrapAttemptKey).run();
     await audit(env, "owner.bootstrap", userId, "success");
     const session = await createSession(env, userId);
     return json({ success: true, user: { id: userId, username, display_name: displayName || username } }, 201, {

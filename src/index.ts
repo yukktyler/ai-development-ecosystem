@@ -748,6 +748,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       `SELECT j.id, j.project_id, j.workflow_run_id, j.status, j.execution_mode,
               j.attempt_count, j.retry_count, j.max_attempts, j.timeout_seconds,
               j.next_retry_at, j.lease_expires_at, j.created_at, j.started_at, j.finished_at,
+              (SELECT a.retryable FROM execution_attempts a WHERE a.execution_job_id = j.id AND a.organization_id = j.organization_id ORDER BY a.attempt_number DESC LIMIT 1) AS last_attempt_retryable,
               p.name AS project_name, w.workflow_type AS workflow_name
        FROM execution_jobs j JOIN projects p ON p.id = j.project_id
        JOIN workflow_runs w ON w.id = j.workflow_run_id
@@ -918,6 +919,66 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       idempotentReplay: false,
       execution: { id: job.id, status: "completed", mode: "dry_run", attemptNumber, result: JSON.parse(preview) }
     });
+  }
+
+  const retryMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/retry$/i);
+  if (retryMatch && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (user.role !== "owner") return json({ error: "Owner permission required to retry execution jobs." }, 403);
+    const job = await env.DB.prepare(
+      `SELECT id, workflow_run_id, status, execution_mode, attempt_count, retry_count, max_attempts
+       FROM execution_jobs WHERE id = ? AND organization_id = ?`
+    ).bind(retryMatch[1], user.organization_id)
+      .first<{ id: string; workflow_run_id: string; status: string; execution_mode: string; attempt_count: number; retry_count: number; max_attempts: number }>();
+    if (!job || job.execution_mode !== "dry_run") return json({ error: "Dry-run execution job not found." }, 404);
+    if (job.status !== "failed") return json({ error: "Only failed execution jobs can be retried." }, 409);
+    if (job.attempt_count >= job.max_attempts) return json({ error: "Maximum execution attempts reached." }, 409);
+    const latestAttempt = await env.DB.prepare(
+      `SELECT status, retryable FROM execution_attempts
+       WHERE execution_job_id = ? AND organization_id = ?
+       ORDER BY attempt_number DESC LIMIT 1`
+    ).bind(job.id, user.organization_id).first<{ status: string; retryable: number }>();
+    if (latestAttempt?.status !== "failed" || latestAttempt.retryable !== 1) {
+      return json({ error: "The latest failed attempt is not marked safe to retry." }, 409);
+    }
+    const batch = await env.DB.batch([
+      env.DB.prepare(
+        `UPDATE execution_jobs
+         SET status = 'queued', retry_count = retry_count + 1, next_retry_at = NULL,
+             lease_expires_at = NULL, result_json = NULL, error_json = NULL,
+             started_at = NULL, finished_at = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND organization_id = ? AND status = 'failed'
+           AND attempt_count = ? AND retry_count = ? AND attempt_count < max_attempts`
+      ).bind(job.id, user.organization_id, job.attempt_count, job.retry_count),
+      env.DB.prepare(
+        `UPDATE tasks SET status = 'queued', output_json = '{}', updated_at = CURRENT_TIMESTAMP
+         WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?)
+           AND status = 'failed'
+           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued')`
+      ).bind(job.workflow_run_id, job.id, user.organization_id),
+      env.DB.prepare(
+        `UPDATE workflow_steps SET status = 'queued', result_json = NULL
+         WHERE workflow_run_id = ? AND status = 'failed'
+           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued')`
+      ).bind(job.workflow_run_id, job.id, user.organization_id),
+      env.DB.prepare(
+        `UPDATE workflow_runs SET status = 'queued', finished_at = NULL, error_json = NULL
+         WHERE id = ? AND status = 'failed'
+           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued')`
+      ).bind(job.workflow_run_id, job.id, user.organization_id),
+      env.DB.prepare(
+        `INSERT INTO execution_events
+         (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
+         SELECT ?, ?, ?, ?, 'execution.retry.queued', 'warning',
+                'Owner queued a safe retry after a retryable failed attempt.', ?
+         WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued')`
+      ).bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id,
+        JSON.stringify({ previousAttempt: job.attempt_count, nextAttempt: job.attempt_count + 1, retryCount: job.retry_count + 1, maxAttempts: job.max_attempts }),
+        job.id, user.organization_id)
+    ]);
+    if ((batch[0]?.meta?.changes || 0) !== 1) return json({ error: "This execution job has already changed." }, 409);
+    await audit(env, "execution.retry", user.id, "success", user.organization_id, "user");
+    return json({ success: true, status: "queued", retryCount: job.retry_count + 1, attemptNumber: job.attempt_count + 1, maxAttempts: job.max_attempts });
   }
 
   const cancelMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/cancel$/i);
@@ -1462,7 +1523,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
 async function recoverExpiredExecutions(env: Env): Promise<void> {
   const expired = await env.DB.prepare(
-    `SELECT id, organization_id, workflow_run_id
+    `SELECT id, organization_id, workflow_run_id, attempt_count, max_attempts
      FROM execution_jobs
      WHERE status = 'running' AND lease_expires_at IS NOT NULL
        AND lease_expires_at <= CURRENT_TIMESTAMP
@@ -1470,10 +1531,11 @@ async function recoverExpiredExecutions(env: Env): Promise<void> {
   ).all<{ id: string; organization_id: string; workflow_run_id: string }>();
 
   for (const job of expired.results || []) {
+    const canRetry = job.attempt_count < job.max_attempts;
     const failure = JSON.stringify({
       code: "EXECUTION_TIMEOUT",
       message: "Execution lease expired before the job completed.",
-      retryable: false
+      retryable: canRetry
     });
     await env.DB.batch([
       env.DB.prepare(
@@ -1487,10 +1549,10 @@ async function recoverExpiredExecutions(env: Env): Promise<void> {
         `UPDATE execution_attempts
          SET status = 'failed', error_json = ?, finished_at = CURRENT_TIMESTAMP,
              duration_ms = MAX(0, CAST((julianday(CURRENT_TIMESTAMP) - julianday(started_at)) * 86400000 AS INTEGER)),
-             retryable = 0, updated_at = CURRENT_TIMESTAMP
+             retryable = ?, updated_at = CURRENT_TIMESTAMP
          WHERE execution_job_id = ? AND organization_id = ? AND status = 'started'
            AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'failed')`
-      ).bind(failure, job.id, job.organization_id, job.id, job.organization_id),
+      ).bind(failure, Number(canRetry), job.id, job.organization_id, job.id, job.organization_id),
       env.DB.prepare(
         `UPDATE tasks SET status = 'failed', updated_at = CURRENT_TIMESTAMP
          WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?)

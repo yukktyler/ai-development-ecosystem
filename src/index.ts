@@ -888,6 +888,119 @@ async function handleProviders(request: Request, env: Env, path: string): Promis
   return json({ error: "Not found" }, 404);
 }
 
+
+async function handleSecurity(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+  if (!["owner", "admin"].includes(user.role)) return json({ error: "Owner or Admin permission required" }, 403);
+
+  if (path === "/api/security" && request.method === "GET") {
+    const [members, sessions, logs] = await Promise.all([
+      env.DB.prepare(
+        "SELECT u.id, u.username, u.display_name, u.status, u.created_at, m.role, " +
+        "(SELECT COUNT(*) FROM auth_sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS active_sessions " +
+        "FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? " +
+        "ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'developer' THEN 2 ELSE 3 END, u.username"
+      ).bind(new Date().toISOString(), user.organization_id).all(),
+      env.DB.prepare(
+        "SELECT s.id, s.created_at, s.expires_at, u.id AS user_id, u.username, u.display_name, m.role " +
+        "FROM auth_sessions s JOIN users u ON u.id = s.user_id JOIN memberships m ON m.user_id = u.id " +
+        "WHERE m.organization_id = ? AND s.expires_at > ? ORDER BY s.created_at DESC LIMIT 100"
+      ).bind(user.organization_id, new Date().toISOString()).all(),
+      env.DB.prepare(
+        "SELECT id, actor_type, actor_id, action, resource_type, resource_id, outcome, created_at " +
+        "FROM audit_logs WHERE organization_id = ? ORDER BY created_at DESC LIMIT 100"
+      ).bind(user.organization_id).all()
+    ]);
+    return json({ members: members.results || [], sessions: sessions.results || [], auditLogs: logs.results || [] });
+  }
+
+  if (path === "/api/security/members" && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+    const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+    const password = typeof body.password === "string" ? body.password : "";
+    const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0, 80) : "";
+    const role = typeof body.role === "string" ? body.role : "developer";
+    if (!/^[a-z0-9_]{3,32}$/.test(username) || password.length < 12 || password.length > 128 ||
+        !["owner", "admin", "developer", "viewer"].includes(role) ||
+        (role === "owner" || role === "admin") && user.role !== "owner") {
+      return json({ error: "Invalid member details or insufficient permission for this role. Password must be 12–128 characters." }, 400);
+    }
+    const userId = crypto.randomUUID();
+    const hash = await passwordHash(password);
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO users (id, username, password_hash, display_name) VALUES (?, ?, ?, ?)"
+        ).bind(userId, username, hash, displayName || username),
+        env.DB.prepare(
+          "INSERT INTO memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, ?)"
+        ).bind(crypto.randomUUID(), user.organization_id, userId, role)
+      ]);
+    } catch {
+      return json({ error: "Could not create member. The username may already be in use." }, 409);
+    }
+    await audit(env, "security.member.create", user.id, "success", user.organization_id, "user");
+    return json({ success: true, member: { id: userId, username, display_name: displayName || username, role, status: "active", active_sessions: 0 } }, 201);
+  }
+
+  const revokeMatch = path.match(/^\/api\/security\/members\/([0-9a-f-]{36})\/revoke-sessions$/i);
+  if (revokeMatch && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    const target = await env.DB.prepare(
+      "SELECT u.id, m.role FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.id = ? AND m.organization_id = ?"
+    ).bind(revokeMatch[1], user.organization_id).first<{ id: string; role: string }>();
+    if (!target) return json({ error: "Member not found" }, 404);
+    if (target.role === "owner" && user.role !== "owner") return json({ error: "Only an Owner can revoke an Owner's sessions." }, 403);
+    const result = await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id = ?").bind(target.id).run();
+    await audit(env, "security.member.sessions_revoke", user.id, "success", user.organization_id, "user");
+    return json({ success: true, revoked: result.meta.changes || 0 });
+  }
+
+  const memberMatch = path.match(/^\/api\/security\/members\/([0-9a-f-]{36})$/i);
+  if (memberMatch && request.method === "PATCH") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+    const target = await env.DB.prepare(
+      "SELECT u.id, u.status, m.role FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.id = ? AND m.organization_id = ?"
+    ).bind(memberMatch[1], user.organization_id).first<{ id: string; status: string; role: string }>();
+    if (!target) return json({ error: "Member not found" }, 404);
+    const nextRole = body.role === undefined ? target.role : body.role;
+    const nextStatus = body.status === undefined ? target.status : body.status;
+    if (!["owner", "admin", "developer", "viewer"].includes(String(nextRole)) ||
+        !["active", "suspended", "disabled"].includes(String(nextStatus))) {
+      return json({ error: "Invalid role or account status." }, 400);
+    }
+    if (target.id === user.id && (nextRole !== target.role || nextStatus !== "active")) {
+      return json({ error: "You cannot change your own role or suspend your own account." }, 409);
+    }
+    if (user.role !== "owner" && (target.role === "owner" || target.role === "admin" || nextRole === "owner" || nextRole === "admin")) {
+      return json({ error: "Only an Owner can manage Owner or Admin accounts." }, 403);
+    }
+    if (nextRole === "owner" || nextRole === "admin") {
+      if (user.role !== "owner") return json({ error: "Only an Owner can assign this role." }, 403);
+    }
+    if (target.role === "owner" && (nextRole !== "owner" || nextStatus !== "active")) {
+      const owners = await env.DB.prepare(
+        "SELECT COUNT(*) AS count FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.role = 'owner' AND u.status = 'active'"
+      ).bind(user.organization_id).first<{ count: number }>();
+      if ((owners?.count || 0) <= 1) return json({ error: "The organization must retain at least one active Owner." }, 409);
+    }
+    await env.DB.prepare(
+      "UPDATE memberships SET role = ? WHERE user_id = ? AND organization_id = ?"
+    ).bind(nextRole, target.id, user.organization_id).run();
+    await env.DB.prepare("UPDATE users SET status = ? WHERE id = ?").bind(nextStatus, target.id).run();
+    if (nextStatus !== "active") await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id = ?").bind(target.id).run();
+    await audit(env, "security.member.update", user.id, "success", user.organization_id, "user");
+    return json({ success: true, member: { id: target.id, role: nextRole, status: nextStatus } });
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
 async function handleAuth(request: Request, env: Env, path: string): Promise<Response> {
   if (path === "/api/auth/status" && request.method === "GET") {
     const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM users").first<{ count: number }>();
@@ -1069,6 +1182,10 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   if (url.pathname === "/api/workflows" || url.pathname.startsWith("/api/workflows/")) {
     return handleWorkflows(request, env, url.pathname);
+  }
+
+  if (url.pathname === "/api/security" || url.pathname.startsWith("/api/security/")) {
+    return handleSecurity(request, env, url.pathname);
   }
 
   if (url.pathname === "/api/usage/policy") {

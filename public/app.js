@@ -985,10 +985,26 @@ function renderWorkflows(workflows) {
   }
 }
 
-function renderExecutionQueue(executions) {
+function renderExecutionQueue(executions, monitoring) {
   const list = $("execution-list");
   list.replaceChildren();
   $("execution-count").textContent = executions.length + (executions.length === 1 ? " job" : " jobs");
+  const monitor = $("execution-monitoring");
+  if (monitor) {
+    monitor.replaceChildren();
+    const summary = document.createElement("p");
+    summary.className = "hint";
+    const stats = monitoring || {};
+    summary.textContent = `Queue: ${Number(stats.queued || 0)} queued · ${Number(stats.running || 0)} running · ${Number(stats.retryWaiting || 0)} retry waiting · ${Number(stats.retryDue || 0)} retries due · ${Number(stats.expiredLeases || 0)} expired leases`;
+    monitor.append(summary);
+    if (Number(stats.oldestQueuedSeconds || 0) > 0) {
+      const oldest = document.createElement("p");
+      oldest.className = "hint";
+      const age = Number(stats.oldestQueuedSeconds);
+      oldest.textContent = `Oldest queued job: ${age >= 3600 ? Math.floor(age / 3600) + "h" : age >= 60 ? Math.floor(age / 60) + "m" : age + "s"}`;
+      monitor.append(oldest);
+    }
+  }
   if (!executions.length) {
     const empty = document.createElement("p");
     empty.className = "hint";
@@ -1240,10 +1256,11 @@ async function loadWorkflows() {
     api("/api/workflows"),
     api("/api/projects"),
     api("/api/agents"),
-    api("/api/executions")
+    api("/api/executions"),
+    api("/api/executions/monitoring")
   ]);
   renderWorkflows(workflowData.workflows || []);
-  renderExecutionQueue(executionData.executions || []);
+  renderExecutionQueue(executionData.executions || [], executionData.monitoring || {});
   const projects = projectData.projects || [];
   const projectSelect = $("workflow-project");
   const selectedProject = projectSelect.value;

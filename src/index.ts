@@ -2,6 +2,7 @@ export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   OWNER_BOOTSTRAP_KEY?: string;
+  CREDENTIAL_ENCRYPTION_KEY?: string;
 }
 
 type UserRow = {
@@ -9,6 +10,8 @@ type UserRow = {
   username: string;
   display_name: string | null;
   status: string;
+  organization_id: string;
+  role: string;
   password_hash?: string;
 };
 
@@ -128,10 +131,17 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
   }
 }
 
-async function audit(env: Env, action: string, actorId: string | null, outcome: string): Promise<void> {
+async function audit(
+  env: Env,
+  action: string,
+  actorId: string | null,
+  outcome: string,
+  organizationId: string | null = null,
+  actorType = "system"
+): Promise<void> {
   await env.DB.prepare(
-    "INSERT INTO audit_logs (id, actor_type, actor_id, action, outcome) VALUES (?, 'system', ?, ?, ?)"
-  ).bind(crypto.randomUUID(), actorId, action, outcome).run();
+    "INSERT INTO audit_logs (id, organization_id, actor_type, actor_id, action, outcome) VALUES (?, ?, ?, ?, ?, ?)"
+  ).bind(crypto.randomUUID(), organizationId, actorType, actorId, action, outcome).run();
 }
 
 async function createSession(env: Env, userId: string): Promise<{ token: string; expiresAt: string }> {
@@ -156,9 +166,211 @@ async function currentUser(request: Request, env: Env): Promise<UserRow | null> 
   if (!token) return null;
   return env.DB.prepare(
     `SELECT u.id, u.username, u.display_name, u.status
-     FROM auth_sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'`
+     FROM auth_sessions s
+     JOIN users u ON u.id = s.user_id
+     JOIN memberships m ON m.user_id = u.id
+     WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'
+     ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END
+     LIMIT 1`
   ).bind(await digest(token), new Date().toISOString()).first<UserRow>();
+}
+
+async function credentialCryptoKey(env: Env): Promise<CryptoKey> {
+  if (!env.CREDENTIAL_ENCRYPTION_KEY) throw new Error("Credential encryption is not configured");
+  const raw = fromBase64url(env.CREDENTIAL_ENCRYPTION_KEY);
+  if (raw.byteLength !== 32) throw new Error("Credential encryption key must be 256 bits");
+  return crypto.subtle.importKey("raw", toArrayBuffer(raw), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+async function encryptProviderSecret(
+  env: Env,
+  organizationId: string,
+  providerId: string,
+  secret: string
+): Promise<{ ciphertext: string; iv: string }> {
+  const key = await credentialCryptoKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const additionalData = new TextEncoder().encode(`aide-provider:v1:${organizationId}:${providerId}`);
+  const ciphertext = await crypto.subtle.encrypt(
+    {
+      name: "AES-GCM",
+      iv: toArrayBuffer(iv),
+      additionalData: toArrayBuffer(additionalData),
+      tagLength: 128
+    },
+    key,
+    toArrayBuffer(new TextEncoder().encode(secret))
+  );
+  return { ciphertext: base64url(new Uint8Array(ciphertext)), iv: base64url(iv) };
+}
+
+async function decryptProviderSecret(
+  env: Env,
+  organizationId: string,
+  providerId: string,
+  ciphertext: string,
+  ivText: string,
+  keyVersion: number
+): Promise<string> {
+  if (keyVersion !== 1) throw new Error("Unsupported credential key version");
+  const key = await credentialCryptoKey(env);
+  const additionalData = new TextEncoder().encode(`aide-provider:v1:${organizationId}:${providerId}`);
+  const plaintext = await crypto.subtle.decrypt(
+    {
+      name: "AES-GCM",
+      iv: toArrayBuffer(fromBase64url(ivText)),
+      additionalData: toArrayBuffer(additionalData),
+      tagLength: 128
+    },
+    key,
+    toArrayBuffer(fromBase64url(ciphertext))
+  );
+  return new TextDecoder().decode(plaintext);
+}
+
+function safeProviderEndpoint(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 512) return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const privateHost =
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      /^(?:127\\.|10\\.|192\\.168\\.|169\\.254\\.|172\\.(?:1[6-9]|2[0-9]|3[01])\\.)/.test(host) ||
+      host === "0.0.0.0";
+    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || privateHost) return null;
+    return `${url.origin}${url.pathname.replace(/\\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+
+async function handleProviders(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+  if (user.role !== "owner" && user.role !== "admin") return json({ error: "Owner or Admin permission required" }, 403);
+
+  if (path === "/api/providers" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT p.id, p.name, p.adapter_key, p.default_base_url, p.auth_scheme,
+              p.requires_api_key, p.supports_model_listing, p.requires_custom_endpoint,
+              p.free_first, p.docs_url,
+              CASE WHEN EXISTS (
+                SELECT 1 FROM provider_credentials c
+                WHERE c.organization_id = ? AND c.provider_id = p.id
+                  AND c.status IN ('stored','verified')
+              ) THEN 1 ELSE 0 END AS connected,
+              (SELECT COUNT(*) FROM provider_credentials c
+               WHERE c.organization_id = ? AND c.provider_id = p.id
+                 AND c.status IN ('stored','verified')) AS credential_count
+       FROM providers p ORDER BY p.name`
+    ).bind(user.organization_id, user.organization_id).all();
+    return json({ providers: result.results || [] });
+  }
+
+  if (path === "/api/providers/models" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT m.id, m.provider_id, p.name AS provider_name, m.model_key,
+              m.capabilities, m.enabled
+       FROM provider_models m JOIN providers p ON p.id = m.provider_id
+       ORDER BY p.name, m.model_key`
+    ).all();
+    return json({ models: result.results || [] });
+  }
+
+  if (path === "/api/providers/credentials" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT c.id, c.provider_id, p.name AS provider_name, c.label,
+              c.secret_hint, c.api_base_url, c.status, c.created_at, c.updated_at
+       FROM provider_credentials c JOIN providers p ON p.id = c.provider_id
+       WHERE c.organization_id = ?
+       ORDER BY p.name, c.label`
+    ).bind(user.organization_id).all();
+    return json({ credentials: result.results || [] });
+  }
+
+  if (path === "/api/providers/credentials" && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (!env.CREDENTIAL_ENCRYPTION_KEY) return json({ error: "Credential encryption is not configured" }, 503);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+
+    const providerId = typeof body.providerId === "string" ? body.providerId : "";
+    const label = typeof body.label === "string" ? body.label.trim() : "";
+    const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+    const provider = await env.DB.prepare(
+      "SELECT id, name, default_base_url, requires_api_key, requires_custom_endpoint FROM providers WHERE id = ?"
+    ).bind(providerId).first<{
+      id: string;
+      name: string;
+      default_base_url: string | null;
+      requires_api_key: number;
+      requires_custom_endpoint: number;
+    }>();
+    if (!provider) return json({ error: "Unknown provider" }, 404);
+    if (!provider.requires_api_key) return json({ error: "This provider uses a Cloudflare binding, not an API key." }, 400);
+    if (!/^[A-Za-z0-9 _.-]{1,80}$/.test(label) || apiKey.length < 8 || apiKey.length > 4096) {
+      return json({ error: "Enter a valid label and API key." }, 400);
+    }
+
+    let apiBaseUrl = provider.default_base_url;
+    if (provider.requires_custom_endpoint) {
+      apiBaseUrl = safeProviderEndpoint(body.apiBaseUrl);
+      if (!apiBaseUrl) return json({ error: "Enter a valid public HTTPS provider endpoint." }, 400);
+    } else if (body.apiBaseUrl !== undefined && body.apiBaseUrl !== "") {
+      return json({ error: "Custom endpoints are not enabled for this provider." }, 400);
+    }
+
+    const existing = await env.DB.prepare(
+      "SELECT id FROM provider_credentials WHERE organization_id = ? AND provider_id = ? AND label = ?"
+    ).bind(user.organization_id, provider.id, label).first<{ id: string }>();
+    if (existing) return json({ error: "A credential with this label already exists for this provider." }, 409);
+
+    try {
+      const encrypted = await encryptProviderSecret(env, user.organization_id, provider.id, apiKey);
+      const id = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO provider_credentials
+         (id, organization_id, provider_id, label, encrypted_secret, secret_iv, secret_hint, api_base_url, key_version, status, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'stored', ?)`
+      ).bind(
+        id, user.organization_id, provider.id, label, encrypted.ciphertext, encrypted.iv,
+        apiKey.slice(-4), apiBaseUrl, user.id
+      ).run();
+      await audit(env, "provider.credential.create", user.id, "success", user.organization_id, "user");
+      return json({
+        success: true,
+        credential: {
+          id,
+          provider_id: provider.id,
+          provider_name: provider.name,
+          label,
+          secret_hint: `••••${apiKey.slice(-4)}`,
+          api_base_url: apiBaseUrl,
+          status: "stored"
+        }
+      }, 201);
+    } catch {
+      return json({ error: "Could not securely save this provider credential." }, 500);
+    }
+  }
+
+  const deleteMatch = path.match(/^\\/api\\/providers\\/credentials\\/([0-9a-f-]{36})$/i);
+  if (deleteMatch && request.method === "DELETE") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    const credential = await env.DB.prepare(
+      "SELECT id FROM provider_credentials WHERE id = ? AND organization_id = ?"
+    ).bind(deleteMatch[1], user.organization_id).first<{ id: string }>();
+    if (!credential) return json({ error: "Credential not found" }, 404);
+    await env.DB.prepare("DELETE FROM provider_credentials WHERE id = ? AND organization_id = ?")
+      .bind(credential.id, user.organization_id).run();
+    await audit(env, "provider.credential.delete", user.id, "success", user.organization_id, "user");
+    return json({ success: true });
+  }
+
+  return json({ error: "Not found" }, 404);
 }
 
 async function handleAuth(request: Request, env: Env, path: string): Promise<Response> {
@@ -240,7 +452,7 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     const created = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first<{ id: string }>();
     if (!created) return json({ error: "Owner setup has already been completed." }, 409);
     await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?").bind(bootstrapAttemptKey).run();
-    await audit(env, "owner.bootstrap", userId, "success");
+    await audit(env, "owner.bootstrap", userId, "success", organizationId, "user");
     const session = await createSession(env, userId);
     return json({ success: true, user: { id: userId, username, display_name: displayName || username } }, 201, {
       "Set-Cookie": cookieHeader(session.token, SESSION_DAYS * 86400)
@@ -297,7 +509,7 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
 
     await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?").bind(attemptKey).run();
     const session = await createSession(env, user.id);
-    await audit(env, "auth.login", user.id, "success");
+    await audit(env, "auth.login", user.id, "success", user.organization_id, "user");
     return json({ success: true, user: { id: user.id, username: user.username, display_name: user.display_name } }, 200, {
       "Set-Cookie": cookieHeader(session.token, SESSION_DAYS * 86400)
     });
@@ -318,6 +530,10 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   if (url.pathname.startsWith("/api/auth/")) {
     return handleAuth(request, env, url.pathname);
+  }
+
+  if (url.pathname === "/api/providers" || url.pathname.startsWith("/api/providers/")) {
+    return handleProviders(request, env, url.pathname);
   }
 
   if (url.pathname === "/api/health" && request.method === "GET") {

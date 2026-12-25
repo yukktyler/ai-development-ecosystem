@@ -65,7 +65,7 @@ jobs:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
         run: |
           set -euo pipefail
-          expected_release="analytics-release-20261225-1514"
+          expected_release="execution-history-filters-20261225-1520"
           deployed=""
           for attempt in {1..24}; do
             health="$(curl -fsS "$WORKER_URL/api/health" || true)"

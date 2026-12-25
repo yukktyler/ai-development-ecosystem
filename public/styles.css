@@ -213,3 +213,16 @@ button{border:0;border-radius:14px;padding:13px 18px;background:linear-gradient(
  .assistant-composer{align-items:stretch;flex-direction:column}
  .assistant-composer button{width:100%}
 }
+
+.assistant-task-plan{margin-top:10px;padding:10px;border:1px solid #30445e;border-radius:10px;background:#0c1828}
+.assistant-task-plan-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.assistant-task-plan-heading strong{color:#dceaff;font-size:11px}
+.assistant-task-plan-heading span,.assistant-task-status{color:#e5c57d;font-size:9px;font-weight:700}
+.assistant-task-list{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+.assistant-task-item{padding:8px;border:1px solid #263a52;border-radius:8px;background:#111f31}
+.assistant-task-item-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.assistant-task-number{color:#7fb9e8;font-size:9px;font-weight:700}
+.assistant-task-item-top strong{flex:1;color:#dceaff;font-size:10px}
+.assistant-task-objective{margin:6px 0 0!important;color:#c3d2e4!important;font-size:10px!important;line-height:1.5!important}
+.assistant-task-deliverable,.assistant-task-dependencies{margin:4px 0 0!important;color:#8fa7c1!important;font-size:9px!important;line-height:1.45!important}
+.assistant-task-plan-note{margin:8px 0 0!important;color:#7f93ab!important;font-size:9px!important}

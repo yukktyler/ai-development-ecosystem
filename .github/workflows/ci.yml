@@ -45,6 +45,8 @@ jobs:
         run: npm run test:workers-ai-adapter
       - name: Verify durable assistant task persistence
         run: npm run test:assistant-task-persistence
+      - name: Verify central assistant task visualization
+        run: npm run test:assistant-task-ui
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

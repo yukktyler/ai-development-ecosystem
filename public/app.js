@@ -1252,7 +1252,7 @@ function renderExecutionQueue(executions, monitoring) {
 }
 
 async function loadWorkflows() {
-  const [workflowData, projectData, agentData, executionData] = await Promise.all([
+  const [workflowData, projectData, agentData, executionData, monitoringData] = await Promise.all([
     api("/api/workflows"),
     api("/api/projects"),
     api("/api/agents"),
@@ -1260,7 +1260,7 @@ async function loadWorkflows() {
     api("/api/executions/monitoring")
   ]);
   renderWorkflows(workflowData.workflows || []);
-  renderExecutionQueue(executionData.executions || [], executionData.monitoring || {});
+  renderExecutionQueue(executionData.executions || [], monitoringData.monitoring || {});
   const projects = projectData.projects || [];
   const projectSelect = $("workflow-project");
   const selectedProject = projectSelect.value;

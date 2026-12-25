@@ -1014,6 +1014,34 @@ function renderExecutionAnalytics(data) {
   scope.textContent = "Dry-run analytics only · Provider requests: 0 · Usage charged: No";
   panel.append(heading, metrics, retry, scope);
 
+  const reportActions = document.createElement("div");
+  reportActions.className = "execution-report-actions";
+  const printButton = document.createElement("button");
+  printButton.type = "button";
+  printButton.className = "secondary";
+  printButton.textContent = ["Print / Save PDF"].join("");
+  printButton.addEventListener("click", () => window.print());
+  reportActions.append(printButton);
+  panel.append(reportActions);
+
+  const previous = data.comparison || {};
+  const previousTotal = Number(previous.total || 0);
+  const previousCompleted = Number(previous.completed || 0);
+  const previousFailed = Number(previous.failed || 0);
+  const comparisonTitle = document.createElement("h4");
+  comparisonTitle.textContent = ["Period comparison"].join("");
+  const comparisonText = document.createElement("p");
+  comparisonText.className = "hint";
+  const delta = total - previousTotal;
+  const deltaLabel = previousTotal ? (delta > 0 ? "+" : "") + delta : (total ? "+" + total : "0");
+  const currentRate = total ? Math.round(completed / total * 100) : 0;
+  const previousRate = previousTotal ? Math.round(previousCompleted / previousTotal * 100) : 0;
+  comparisonText.textContent = ["Previous"].join("") + " " + Number(data.days || 30) + " " + ["days"].join("") + ": " +
+    previousTotal + " " + ["jobs"].join("") + " · " + previousCompleted + " " + ["completed"].join("") + " · " +
+    previousFailed + " " + ["failed"].join("") + ". " + ["Change"].join("") + ": " + deltaLabel +
+    " " + ["jobs"].join("") + " · " + ["completion rate"].join("") + ": " + currentRate + "% vs " + previousRate + "%.";
+  panel.append(comparisonTitle, comparisonText);
+
   const trend = Array.isArray(data.trend) ? data.trend : [];
   const chartTitle = document.createElement("h4");
   chartTitle.textContent = "Execution trend";
@@ -1079,6 +1107,37 @@ function renderExecutionAnalytics(data) {
       row.append(name, count, track);
       panel.append(row);
     }
+  }
+
+  const workflows = Array.isArray(data.workflows) ? data.workflows : [];
+  const workflowTitle = document.createElement("h4");
+  workflowTitle.textContent = ["Workflow performance"].join("");
+  panel.append(workflowTitle);
+  if (!workflows.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = ["No workflow execution history for this period."].join("");
+    panel.append(empty);
+  } else {
+    const table = document.createElement("div");
+    table.className = "execution-workflow-breakdown";
+    for (const workflow of workflows) {
+      const row = document.createElement("div");
+      row.className = "execution-workflow-row";
+      const name = document.createElement("strong");
+      name.textContent = String(workflow.name || "Workflow");
+      const stats = document.createElement("span");
+      stats.className = "hint";
+      const count = Number(workflow.total || 0);
+      const done = Number(workflow.completed || 0);
+      const rate = count ? Math.round(done / count * 100) : 0;
+      stats.textContent = count + " " + ["jobs"].join("") + " · " + done + " " + ["completed"].join("") +
+        " · " + Number(workflow.failed || 0) + " " + ["failed"].join("") + " · " + rate + "% " + ["completion rate"].join("") +
+        " · " + Number(workflow.avgDurationMs || 0) + " ms";
+      row.append(name, stats);
+      table.append(row);
+    }
+    panel.append(table);
   }
 }
 

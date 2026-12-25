@@ -230,7 +230,15 @@
       "Event metadata": "事件元数据",
       "Retry execution logs": "重试加载执行日志",
       "Unable to load execution logs.": "无法加载执行日志。",
-      "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "មានតែ Owner ប៉ុណ្ណោះដែលអាចដាក់ការងារចូលជួរ ឬដំណើរការ Dry-run។ មិនមានការហៅ AI Provider ទេ។"
+      "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "មានតែ Owner ប៉ុណ្ណោះដែលអាចដាក់ការងារចូលជួរ ឬដំណើរការ Dry-run។ មិនមានការហៅ AI Provider ទេ។",
+      "View execution logs": "មើលកំណត់ហេតុប្រតិបត្តិការ",
+      "Hide execution logs": "លាក់កំណត់ហេតុប្រតិបត្តិការ",
+      "Loading execution logs…": "កំពុងផ្ទុកកំណត់ហេតុប្រតិបត្តិការ…",
+      "Loading logs…": "កំពុងផ្ទុកកំណត់ហេតុ…",
+      "No execution events have been recorded yet.": "មិនទាន់មានព្រឹត្តិការណ៍ប្រតិបត្តិការត្រូវបានកត់ត្រានៅឡើយទេ។",
+      "Event metadata": "ទិន្នន័យបន្ថែមរបស់ព្រឹត្តិការណ៍",
+      "Retry execution logs": "ព្យាយាមផ្ទុកកំណត់ហេតុម្ដងទៀត",
+      "Unable to load execution logs.": "មិនអាចផ្ទុកកំណត់ហេតុប្រតិបត្តិការបានទេ។",
       "View execution logs": "មើលកំណត់ហេតុប្រតិបត្តិការ",
       "Hide execution logs": "លាក់កំណត់ហេតុប្រតិបត្តិការ",
       "Loading execution logs…": "កំពុងផ្ទុកកំណត់ហេតុប្រតិបត្តិការ…",
@@ -452,7 +460,15 @@
       "Enabled models from available providers are listed.": "目录中存在来自可用服务提供商的已启用模型。",
       "No enabled model from an available provider is listed.": "目录中没有来自可用服务提供商的已启用模型。",
       "Preflight is informational only. Live execution remains disabled; no provider was called.": "预检仅提供信息。实时执行仍处于关闭状态，未调用任何服务提供商。",
-      "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "只有所有者可以将任务加入队列或运行试预览。不会调用 AI 服务提供商。"
+      "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "只有所有者可以将任务加入队列或运行试预览。不会调用 AI 服务提供商。",
+      "View execution logs": "查看执行日志",
+      "Hide execution logs": "隐藏执行日志",
+      "Loading execution logs…": "正在加载执行日志…",
+      "Loading logs…": "正在加载日志…",
+      "No execution events have been recorded yet.": "尚未记录执行事件。",
+      "Event metadata": "事件元数据",
+      "Retry execution logs": "重试加载执行日志",
+      "Unable to load execution logs.": "无法加载执行日志。",
     }
   };
   const supported = new Set(["en","km","zh"]);

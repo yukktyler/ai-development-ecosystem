@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ai-development-ecosystem",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-25",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ai-development-ecosystem",
+      "database_id": "d8ed3456-74f4-4eef-aca1-4f696e2b6a1a",
+      "migrations_dir": "database/migrations"
+    }
+  ],
+  "observability": { "enabled": true }
+}

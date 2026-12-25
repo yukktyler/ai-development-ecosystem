@@ -584,7 +584,7 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?").bind(bootstrapAttemptKey).run();
     await audit(env, "owner.bootstrap", userId, "success", organizationId, "user");
     const session = await createSession(env, userId);
-    return json({ success: true, user: { id: userId, username, display_name: displayName || username } }, 201, {
+    return json({ success: true, user: { id: userId, username, display_name: displayName || username, organization_id: organizationId, role: "owner" } }, 201, {
       "Set-Cookie": cookieHeader(session.token, SESSION_DAYS * 86400)
     });
   }
@@ -645,7 +645,7 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?").bind(attemptKey).run();
     const session = await createSession(env, user.id);
     await audit(env, "auth.login", user.id, "success", user.organization_id, "user");
-    return json({ success: true, user: { id: user.id, username: user.username, display_name: user.display_name } }, 200, {
+    return json({ success: true, user: { id: user.id, username: user.username, display_name: user.display_name, organization_id: user.organization_id, role: user.role } }, 200, {
       "Set-Cookie": cookieHeader(session.token, SESSION_DAYS * 86400)
     });
   }

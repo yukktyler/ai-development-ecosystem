@@ -29,7 +29,8 @@ function showWorkspace(user) {
   $("dashboard-home").classList.remove("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
-  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");
   $("hero").classList.add("hidden");
   $("foundation").classList.add("hidden");
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
@@ -40,7 +41,8 @@ function showLogin() {
   dashboard.classList.add("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
-  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");
   $("hero").classList.remove("hidden");
   $("foundation").classList.remove("hidden");
   setupPanel.classList.add("hidden");
@@ -244,9 +246,11 @@ async function loadProviderCenter() {
 $("open-providers").addEventListener("click", async () => {
   $("dashboard").classList.remove("hidden");
   $("dashboard-home").classList.add("hidden");
-  $("agents-center").classList.add("hidden");\n  $("provider-center").classList.remove("hidden");
+  $("agents-center").classList.add("hidden");
+  $("provider-center").classList.remove("hidden");
   $("usage-center").classList.add("hidden");
-  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");
   showMessage($("provider-message"), "Loading providers…");
   try {
     await loadProviderCenter();
@@ -382,7 +386,8 @@ $("open-projects").addEventListener("click", async () => {
   $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");\n  $("projects-center").classList.remove("hidden");
+  $("agents-center").classList.add("hidden");
+  $("projects-center").classList.remove("hidden");
   showMessage($("projects-message"), "Loading projects…");
   try {
     await loadProjects();
@@ -393,7 +398,8 @@ $("open-projects").addEventListener("click", async () => {
 });
 
 $("projects-back").addEventListener("click", () => {
-  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");
   $("dashboard-home").classList.remove("hidden");
 });
 
@@ -453,8 +459,10 @@ $("open-usage").addEventListener("click", async () => {
   $("dashboard").classList.remove("hidden");
   $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.add("hidden");
-  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
-  $("agents-center").classList.add("hidden");\n  $("usage-center").classList.remove("hidden");
+  $("projects-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");
+  $("usage-center").classList.remove("hidden");
   showMessage($("usage-message"), "Loading usage policy…");
   try {
     await loadUsagePolicy();

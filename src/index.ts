@@ -165,7 +165,7 @@ async function currentUser(request: Request, env: Env): Promise<UserRow | null> 
   const token = parseCookie(request, SESSION_COOKIE);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT u.id, u.username, u.display_name, u.status
+    `SELECT u.id, u.username, u.display_name, u.status, m.organization_id, m.role
      FROM auth_sessions s
      JOIN users u ON u.id = s.user_id
      JOIN memberships m ON m.user_id = u.id
@@ -311,7 +311,7 @@ async function handleProviders(request: Request, env: Env, path: string): Promis
     }>();
     if (!provider) return json({ error: "Unknown provider" }, 404);
     if (!provider.requires_api_key) return json({ error: "This provider uses a Cloudflare binding, not an API key." }, 400);
-    if (!label || label.length > 80 || /[\\u0000-\\u001F\\u007F]/.test(label) || apiKey.length < 8 || apiKey.length > 4096) {
+    if (!label || label.length > 80 || /[\x00-\x1F\x7F]/.test(label) || apiKey.length < 8 || apiKey.length > 4096) {
       return json({ error: "Enter a valid label and API key." }, 400);
     }
 

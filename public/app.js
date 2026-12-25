@@ -208,6 +208,7 @@ function updateProviderForm() {
   const needsEndpoint = !!provider?.requires_custom_endpoint;
   $("provider-endpoint-field").classList.toggle("hidden", !needsEndpoint);
   $("provider-api-base").required = needsEndpoint;
+  if (!needsEndpoint) $("provider-api-base").value = "";
   $("provider-form-note").textContent = needsEndpoint
     ? "This provider requires its public HTTPS endpoint. Keys are encrypted with AES-256-GCM before storage; no model request is made."
     : "Keys are encrypted with AES-256-GCM before storage. Saving a key does not call the provider or incur model usage.";

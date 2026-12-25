@@ -627,6 +627,13 @@
     if (exact !== undefined) return exact;
     if (current === "en") return text;
     const patterns = [
+      [/^Specialist workflow$/, () => current === "km" ? "លំហូរការងារ Specialist" : "专家工作流程"],
+      [/^Execution paused$/, () => current === "km" ? "ការប្រតិបត្តិបានផ្អាក" : "执行已暂停"],
+      [/^Deliverable: (.+)$/, value => current === "km" ? `លទ្ធផលដែលត្រូវផ្តល់៖ ${value}` : `交付成果：${value}`],
+      [/^Depends on: (\\d+) previous task\\(s\\)$/, count => current === "km" ? `អាស្រ័យលើកិច្ចការមុនចំនួន ${count}` : `依赖前置任务：${count} 项`],
+      [/^This is the saved execution plan, not completed AI work\\.$/, () => current === "km" ? "នេះជាផែនការដែលបានរក្សាទុក មិនមែនជាការងារ AI ដែលបានបញ្ចប់ទេ។" : "这是已保存的执行计划，并非已完成的 AI 工作。"],
+      [/^blocked$/, () => current === "km" ? "បានទប់ស្កាត់" : "已阻止"],
+
       [/^Welcome, (.+)$/, name => current === "km" ? `សូមស្វាគមន៍, ${name}` : `欢迎，${name}`],
       [/^(\d+) member(s?)$/, (count, plural) => current === "km" ? `${count} សមាជិក` : `${count} 位成员`],
       [/^(\d+) project(s?)$/, (count, plural) => current === "km" ? `${count} គម្រោង` : `${count} 个项目`],

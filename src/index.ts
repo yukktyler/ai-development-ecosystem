@@ -233,6 +233,7 @@ function safeProviderEndpoint(value: unknown): string | null {
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();
+    const ipLiteral = host.startsWith("[") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
     const privateHost =
       host === "localhost" ||
       host.endsWith(".localhost") ||
@@ -240,8 +241,9 @@ function safeProviderEndpoint(value: unknown): string | null {
       host.endsWith(".internal") ||
       /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/.test(host) ||
       host === "0.0.0.0";
-    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || privateHost) return null;
-    return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+    if (url.protocol !== "https:" || (url.port !== "" && url.port !== "443") ||
+        url.username || url.password || url.search || url.hash || ipLiteral || privateHost) return null;
+    return url.origin + url.pathname.replace(/\/+$/, "");
   } catch {
     return null;
   }

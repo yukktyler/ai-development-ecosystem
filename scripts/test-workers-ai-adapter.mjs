@@ -33,15 +33,17 @@ assert.equal(evaluateWorkersAiQuota(freshFree, null, now).reason, "NEURON_ESTIMA
 
 let calls = 0;
 const fakeBinding = { run: async () => { calls++; return { response: "should never run" }; } };
+const blockedQuotaDb = fakeQuotaDb({ reserved_neurons: glmEstimate });
 await assert.rejects(
-  invokeWorkersAi(fakeBinding, "@cf/zai-org/glm-4.7-flash", { messages: [] }, {
+  invokeWorkersAi(fakeBinding, blockedQuotaDb, freshFree, "@cf/zai-org/glm-4.7-flash", { messages: [] }, 2048, {
     allowAiExecution: true, allowPaidModels: false, modelEnabled: true
   }),
   /AI_EXECUTION_BLOCKED:GLOBAL_EXECUTION_PAUSED/
 );
 assert.equal(calls, 0, "hard-disabled production gate must prevent provider invocation");
+assert.equal(blockedQuotaDb.calls.length, 0, "global lock must stop before reserving quota");
 await assert.rejects(
-  invokeWorkersAi(fakeBinding, "paid-model", { messages: [] }, {
+  invokeWorkersAi(fakeBinding, blockedQuotaDb, freshFree, "paid-model", { messages: [] }, 2048, {
     allowAiExecution: true, allowPaidModels: false, modelEnabled: true
   }),
   /AI_EXECUTION_BLOCKED/

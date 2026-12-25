@@ -82,8 +82,11 @@ export function evaluateWorkersAiQuota(
  */
 export async function invokeWorkersAi(
   binding: WorkersAiBinding,
+  database: WorkersAiQuotaDatabase,
+  snapshot: WorkersAiQuotaSnapshot | null,
   modelKey: string,
   input: Record<string, unknown>,
+  maxOutputTokens: number,
   policy: { allowAiExecution: boolean; allowPaidModels: boolean; modelEnabled: boolean }
 ): Promise<unknown> {
   const gate = evaluateAiExecutionGate({
@@ -96,6 +99,19 @@ export async function invokeWorkersAi(
   if (!gate.allowed) throw new Error("AI_EXECUTION_BLOCKED:" + gate.code);
   if (!binding || typeof binding.run !== "function") throw new Error("WORKERS_AI_BINDING_UNAVAILABLE");
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Workers AI input must be an object.");
+
+  let serializedInput: string;
+  try {
+    serializedInput = JSON.stringify(input);
+  } catch {
+    throw new TypeError("Workers AI input must be serializable.");
+  }
+  if (typeof serializedInput !== "string") throw new TypeError("Workers AI input must be serializable.");
+  const estimatedNeurons = estimateWorkersAiNeurons(gate.modelKey, serializedInput, maxOutputTokens);
+  const reservation = await reserveWorkersAiNeurons(database, snapshot, estimatedNeurons);
+  if (!reservation.allowed || !reservation.reserved) {
+    throw new Error("AI_QUOTA_BLOCKED:" + reservation.reason);
+  }
   return binding.run(gate.modelKey, input);
 }
 

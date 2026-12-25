@@ -338,7 +338,7 @@
       [/^(\\d+) workflow(s?)$/, (count, plural) => current === "km" ? `${count} Workflow` : `${count} 个工作流`],
       [/^@(.+) · (\\d+) active session\\(s\\)$/, (name, count) => current === "km" ? `@${name} · ${count} Session សកម្ម` : `@${name} · ${count} 个活动会话`],
       [/^Revoke all sessions for @(.+)\\?$/, name => current === "km" ? `ដក Session ទាំងអស់របស់ @${name} ឬ?` : `撤销 @${name} 的所有会话？`],
-      [/^(\\d+) session\\(s\\) revoked\\.$/, count => current === "km" ? បានដក Session ចំនួន ${count}។ : `已撤销 ${count} 个会话。`],
+      [/^(\\d+) session\\(s\\) revoked\\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
       [/^Remaining: (.+)$/, amount => current === "km" ? `នៅសល់៖ ${amount}` : `剩余：${amount}`],
       [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`]
     ];

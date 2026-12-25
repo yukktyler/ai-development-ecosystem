@@ -234,10 +234,11 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     ).bind(attemptKey, now, now).run();
 
     const attempt = await env.DB.prepare(
-      "SELECT attempt_count FROM auth_login_attempts WHERE attempt_key = ?"
-    ).bind(attemptKey).first<{ attempt_count: number }>();
+      "SELECT attempt_count, window_started_at FROM auth_login_attempts WHERE attempt_key = ?"
+    ).bind(attemptKey).first<{ attempt_count: number; window_started_at: number }>();
     if ((attempt?.attempt_count || 0) > 8) {
-      return json({ error: "Too many attempts. Try again in 15 minutes." }, 429, { "Retry-After": "900" });
+      const retryAfter = Math.max(1, 900 - (now - (attempt?.window_started_at || now)));
+      return json({ error: `Too many attempts. Try again in ${Math.ceil(retryAfter / 60)} minute(s).` }, 429, { "Retry-After": String(retryAfter) });
     }
 
     const user = await env.DB.prepare(

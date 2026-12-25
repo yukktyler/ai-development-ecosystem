@@ -33,6 +33,8 @@ jobs:
         run: npm run test:workers-ai-catalog
       - name: Verify fail-closed AI execution gate
         run: npm run test:ai-execution-safety
+      - name: Verify free-model routing plan
+        run: npm run test:model-router
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

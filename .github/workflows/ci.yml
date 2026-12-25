@@ -27,6 +27,8 @@ jobs:
         run: |
           node --check public/app.js
           node --check public/i18n.js
+      - name: Verify localization dictionary integrity
+        run: npm run test:i18n
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

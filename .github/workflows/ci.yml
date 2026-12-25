@@ -41,7 +41,7 @@ jobs:
         run: npm run test:assistant-orchestrator
       - name: Verify assistant execution engine safety and state machine
         run: npm run test:assistant-execution-engine
-      - name: Verify Workers AI adapter and quota preflight safety
+      - name: Verify specialist context handoff\n        run: npm run test:assistant-execution-engine\n      - name: Verify Workers AI adapter and quota preflight safety
         run: npm run test:workers-ai-adapter
       - name: Verify durable assistant task persistence
         run: npm run test:assistant-task-persistence

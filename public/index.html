@@ -61,13 +61,55 @@
           <div class="actions"><button id="logout" class="secondary" type="button">Sign out</button></div>
         </div>
         <div class="grid" aria-label="Workspace modules">
-          <article><h3>AI Provider Center</h3><p>Connect and configure approved AI providers. Free-first defaults; paid APIs remain disabled.</p></article>
+          <article><h3>AI Provider Center</h3><p>Manage supported AI providers and encrypted credentials. No provider calls run until you choose a model and approve usage.</p><div class="actions"><button id="open-providers" type="button">Open Provider Center</button></div></article>
           <article><h3>Projects & Code</h3><p>Organize repositories, tasks, generated artifacts, and development environments.</p></article>
           <article><h3>Agent Departments</h3><p>Coordinate research, architecture, coding, QA, security, and deployment agents.</p></article>
           <article><h3>Autonomous Workflows</h3><p>Run checkpointed workflows with retries, approvals, and execution history.</p></article>
           <article><h3>Security & Access</h3><p>Manage roles, sessions, audit history, and production approval gates.</p></article>
           <article><h3>Usage & Budget</h3><p>Track provider usage and keep the workspace within the free budget policy.</p></article>
         </div>
+        <section id="provider-center" class="panel hidden" aria-labelledby="provider-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Phase 2 · Provider Center</div>
+              <h2 id="provider-center-title">AI Provider Center</h2>
+              <p>Store provider credentials encrypted inside your workspace. Keys are never returned to the browser after saving and are not tested or used automatically.</p>
+            </div>
+            <button id="provider-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="provider-message" class="message" role="status" aria-live="polite"></div>
+          <div class="provider-layout">
+            <div>
+              <h3>Supported providers</h3>
+              <div id="provider-list" class="provider-list"></div>
+              <h3 class="subheading">Saved credentials</h3>
+              <div id="credential-list" class="credential-list"></div>
+            </div>
+            <div class="provider-form-panel">
+              <h3>Save a provider key</h3>
+              <form id="provider-form">
+                <div class="field">
+                  <label for="provider-select">Provider</label>
+                  <select id="provider-select" required></select>
+                </div>
+                <div class="field">
+                  <label for="provider-label">Credential label</label>
+                  <input id="provider-label" maxlength="80" value="Primary" required />
+                </div>
+                <div class="field">
+                  <label for="provider-api-key">API key</label>
+                  <input id="provider-api-key" type="password" autocomplete="off" minlength="8" maxlength="4096" required />
+                </div>
+                <div id="provider-endpoint-field" class="field hidden">
+                  <label for="provider-api-base">Custom HTTPS endpoint</label>
+                  <input id="provider-api-base" type="url" inputmode="url" placeholder="https://your-resource.example.com" />
+                </div>
+                <p id="provider-form-note" class="hint">Keys are encrypted with AES-256-GCM before being stored in D1. No model requests are made when saving.</p>
+                <div class="actions"><button id="save-provider-key" type="submit">Encrypt and save key</button></div>
+              </form>
+            </div>
+          </div>
+        </section>
       </section>
 
       <section id="foundation" class="grid" aria-label="Platform foundation">
@@ -75,7 +117,7 @@
         <article><h3>Autonomous Workflows</h3><p>Coordinated tasks with checkpoints, retries, and traceable results.</p></article>
         <article><h3>Secure by design</h3><p>Isolated execution, least-privilege permissions, and auditable actions.</p></article>
       </section>
-      <div class="foot">Foundation release 0.2.0 · Authentication is being prepared for deployment.</div>
+      <div class="foot">Foundation + Provider Center · Production authentication and provider credential storage.</div>
     </main>
   </body>
 </html>

@@ -514,13 +514,13 @@
           ? { queued: "កំពុងរង់ចាំ", running: "កំពុងដំណើរការ", started: "កំពុងចាប់ផ្តើម", succeeded: "ជោគជ័យ", failed: "បរាជ័យ", cancelled: "បានបោះបង់", completed: "បានបញ្ចប់" }
           : { queued: "排队中", running: "运行中", started: "已开始", succeeded: "成功", failed: "失败", cancelled: "已取消", completed: "已完成" };
         return labels[status];
-      }]
+      }],
       [/^Execution analytics · Last (\\d+) days$/, days => current === "km" ? `ស្ថិតិ Execution · ${days} ថ្ងៃចុងក្រោយ` : `执行分析 · 最近 ${days} 天`],
-      /^(\\d+) jobs · (\\d+) completed · (\\d+) failed · (\\d+)% completion rate · Avg duration (\\d+) ms$/.source && [/^(\\d+) jobs · (\\d+) completed · (\\d+) failed · (\\d+)% completion rate · Avg duration (\\d+) ms$/, (total, completed, failed, rate, duration) => current === "km" ? `${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed} · អត្រាបញ្ចប់ ${rate}% · រយៈពេលមធ្យម ${duration} ms` : `${total} 个任务 · 已完成 ${completed} · 失败 ${failed} · 完成率 ${rate}% · 平均耗时 ${duration} ms`],
+      [/^(\\d+) jobs · (\\d+) completed · (\\d+) failed · (\\d+)% completion rate · Avg duration (\\d+) ms$/, (total, completed, failed, rate, duration) => current === "km" ? `${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed} · អត្រាបញ្ចប់ ${rate}% · រយៈពេលមធ្យម ${duration} ms` : `${total} 个任务 · 已完成 ${completed} · 失败 ${failed} · 完成率 ${rate}% · 平均耗时 ${duration} ms`],
       [/^Retries: (\\d+) successful \\/ (\\d+) attempts(?: · (\\d+)% success)?$/, (succeeded, total, rate) => current === "km" ? `Retry ជោគជ័យ ${succeeded} / ${total} ដង${rate ? ` · ជោគជ័យ ${rate}%` : ""}` : `重试成功 ${succeeded} / ${total} 次${rate ? ` · 成功率 ${rate}%` : ""}`],
       [/^Dry-run analytics only · Provider requests: 0 · Usage charged: No$/, () => current === "km" ? "ស្ថិតិ Dry-run ប៉ុណ្ណោះ · ការហៅ Provider៖ 0 · មិនគិតថ្លៃ" : "仅 Dry-run 分析 · Provider 请求：0 · 未产生费用"],
       [/^Performance by project$/, () => current === "km" ? "លទ្ធផលតាមគម្រោង" : "按项目查看表现"],
-      /^(.+) · (\\d+) jobs · (\\d+) completed · (\\d+) failed$/.source && [/^(.+) · (\\d+) jobs · (\\d+) completed · (\\d+) failed$/, (name, total, completed, failed) => current === "km" ? `${name} · ${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed}` : `${name} · ${total} 个任务 · 已完成 ${completed} · 失败 ${failed}`],
+      [/^(.+) · (\\d+) jobs · (\\d+) completed · (\\d+) failed$/, (name, total, completed, failed) => current === "km" ? `${name} · ${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed}` : `${name} · ${total} 个任务 · 已完成 ${completed} · 失败 ${failed}`],
     ];
     for (const [pattern, render] of patterns) {
       const match = key.match(pattern);

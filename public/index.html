@@ -67,7 +67,7 @@
           <article><h3>Agent Departments</h3><p>Coordinate research, architecture, coding, QA, security, and deployment agents.</p></article>
           <article><h3>Autonomous Workflows</h3><p>Run checkpointed workflows with retries, approvals, and execution history.</p></article>
           <article><h3>Security & Access</h3><p>Manage roles, sessions, audit history, and production approval gates.</p></article>
-          <article><h3>Usage & Budget</h3><p>Track provider usage and keep the workspace within the free budget policy.</p></article>
+          <article><h3>Usage & Budget</h3><p>Set default-deny AI execution, approvals, and monthly/daily spending limits.</p><div class="actions"><button id="open-usage" type="button">Open Usage & Budget</button></div></article>
         </div>
         <section id="provider-center" class="panel hidden" aria-labelledby="provider-center-title">
           <div class="provider-heading">
@@ -112,6 +112,36 @@
           </div>
         </section>
         </div>
+        <section id="usage-center" class="panel hidden" aria-labelledby="usage-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Safety · Usage & Budget</div>
+              <h2 id="usage-center-title">AI Execution Policy</h2>
+              <p>AI execution and paid models are disabled by default. Saving a policy does not call any provider or spend credits.</p>
+            </div>
+            <button id="usage-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="usage-message" class="message" role="status" aria-live="polite"></div>
+          <div class="usage-summary">
+            <div><span>Monthly usage</span><strong id="monthly-used">$0.00</strong><small id="monthly-remaining">Remaining: $0.00</small></div>
+            <div><span>Daily usage</span><strong id="daily-used">$0.00</strong><small id="daily-remaining">Remaining: $0.00</small></div>
+          </div>
+          <form id="usage-policy-form" class="provider-form-panel">
+            <div class="policy-switches">
+              <label class="policy-toggle"><input id="allow-ai-execution" type="checkbox" /> <span><strong>Allow AI execution</strong><small>Disabled by default. Required before any agent can call a model.</small></span></label>
+              <label class="policy-toggle"><input id="allow-paid-models" type="checkbox" /> <span><strong>Allow paid models</strong><small>Requires AI execution and non-zero daily and monthly budgets.</small></span></label>
+              <label class="policy-toggle"><input id="require-approval" type="checkbox" /> <span><strong>Require Owner approval</strong><small>Keep approval checkpoints before autonomous execution.</small></span></label>
+            </div>
+            <div class="policy-grid">
+              <div class="field"><label for="monthly-budget">Monthly budget (USD)</label><input id="monthly-budget" type="number" min="0" max="10000" step="0.01" required /></div>
+              <div class="field"><label for="daily-budget">Daily budget (USD)</label><input id="daily-budget" type="number" min="0" max="1000" step="0.01" required /></div>
+              <div class="field"><label for="max-concurrent-runs">Max concurrent runs</label><input id="max-concurrent-runs" type="number" min="1" max="10" step="1" required /></div>
+              <div class="field"><label for="max-tokens-per-request">Max tokens per request</label><input id="max-tokens-per-request" type="number" min="256" max="32768" step="1" required /></div>
+            </div>
+            <p class="hint">Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.</p>
+            <div class="actions"><button id="save-usage-policy" type="submit">Save AI policy</button></div>
+          </form>
+        </section>
       </section>
 
       <section id="foundation" class="grid" aria-label="Platform foundation">

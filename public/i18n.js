@@ -181,7 +181,23 @@
       "Owner setup is locked until the account owner configures the OWNER_BOOTSTRAP_KEY Worker secret. No default password or public setup key is provided.": "ការបង្កើត Owner ត្រូវបានចាក់សោ រហូតដល់ម្ចាស់គណនីកំណត់ Worker Secret OWNER_BOOTSTRAP_KEY។ មិនមានពាក្យសម្ងាត់លំនាំដើម ឬ Setup Key សាធារណៈទេ។",
       "Member permissions updated.": "បានធ្វើបច្ចុប្បន្នភាពសិទ្ធិសមាជិក។"
 ,
-      "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "លំនាំដើមសុវត្ថិភាព៖ AI Execution បិទ, Paid Models បិទ, ការអនុម័តបើក និងថវិកា $0។ គោលការណ៍ថវិកានឹងត្រូវបានអនុវត្តដោយ Agent Runtime នាពេលអនាគត មុនពេលហៅ Provider។"
+      "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "លំនាំដើមសុវត្ថិភាព៖ AI Execution បិទ, Paid Models បិទ, ការអនុម័តបើក និងថវិកា $0។ គោលការណ៍ថវិកានឹងត្រូវបានអនុវត្តដោយ Agent Runtime នាពេលអនាគត មុនពេលហៅ Provider។",
+      "Docs": "ឯកសារ",
+      "No repository linked": "មិនទាន់មាន Repository ភ្ជាប់ទេ",
+      "Archive": "ដាក់ក្នុងបណ្ណសារ",
+      "Update": "ធ្វើបច្ចុប្បន្នភាព",
+      "Step": "ជំហាន",
+      "Task title": "ចំណងជើង Task",
+      "Describe the task": "ពិពណ៌នាអំពី Task",
+      "Task instructions": "សេចក្តីណែនាំ Task",
+      "Assign agent (optional)": "ចាត់តាំង Agent (ជាជម្រើស)",
+      "Unassigned": "មិនទាន់ចាត់តាំង",
+      "View steps": "មើលជំហាន",
+      "Hide steps": "លាក់ជំហាន",
+      "Revoke sessions": "ដក Session",
+      "Save": "រក្សាទុក",
+      "Approve plan": "អនុម័តផែនការ",
+      "Reject": "បដិសេធ"
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -351,6 +367,23 @@
       "Member permissions updated.": "成员权限已更新。"
 ,
       "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "安全默认设置：AI 执行关闭、付费模型关闭、审批开启、预算为 $0。未来的代理运行时将在调用提供商前强制执行预算策略。"
+,
+      "Docs": "文档",
+      "No repository linked": "尚未关联代码仓库",
+      "Archive": "归档",
+      "Update": "更新",
+      "Step": "步骤",
+      "Task title": "任务标题",
+      "Describe the task": "描述任务",
+      "Task instructions": "任务说明",
+      "Assign agent (optional)": "分配代理（可选）",
+      "Unassigned": "未分配",
+      "View steps": "查看步骤",
+      "Hide steps": "隐藏步骤",
+      "Revoke sessions": "撤销会话",
+      "Save": "保存",
+      "Approve plan": "批准计划",
+      "Reject": "拒绝"
     }
   };
   const supported = new Set(["en","km","zh"]);
@@ -382,7 +415,8 @@
       [/^(.+)\. No AI execution was started\.$/, message => current === "km" ? `${message}។ មិនមាន AI Execution ត្រូវបានចាប់ផ្តើមទេ។` : `${message}。未启动 AI 执行。`],
       [/^Created @(.+)\. Share the temporary password securely; it is not shown again\.$/, name => current === "km" ? `បានបង្កើត @${name}។ សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនបង្ហាញម្តងទៀតទេ។` : `已创建 @${name}。请安全地分享临时密码；该密码不会再次显示。`],
       [/^Revoked (\d+) session\(s\)\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
-      [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`]
+      [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`],
+      [/^Step (\\d+)$/, number => current === "km" ? `ជំហាន ${number}` : `步骤 ${number}`]
     ];
     for (const [pattern, render] of patterns) {
       const match = key.match(pattern);

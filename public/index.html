@@ -66,7 +66,7 @@
           <article><h3>Projects & Code</h3><p>Create workspaces, link repositories, and track tasks, artifacts, and workflow runs.</p><div class="actions"><button id="open-projects" type="button">Open Projects</button></div></article>
           <article><h3>Agent Departments</h3><p>Manage organization-scoped agent profiles across research, architecture, coding, QA, security, and deployment. Profiles do not execute AI.</p><div class="actions"><button id="open-agents" type="button">Open Agent Departments</button></div></article>
           <article><h3>Autonomous Workflows</h3><p>Design task plans, assign agents, and require Owner approval before any future execution.</p><div class="actions"><button id="open-workflows" type="button">Open Workflows</button></div></article>
-          <article><h3>Security & Access</h3><p>Manage roles, sessions, audit history, and production approval gates.</p></article>
+          <article><h3>Security & Access</h3><p>Manage organization members, account roles, active sessions, and audit history with server-side permission checks.</p><div class="actions"><button id="open-security" type="button">Open Security Center</button></div></article>
           <article><h3>Usage & Budget</h3><p>Set default-deny AI execution, approvals, and monthly/daily spending limits.</p><div class="actions"><button id="open-usage" type="button">Open Usage & Budget</button></div></article>
         </div>
         <section id="provider-center" class="panel hidden" aria-labelledby="provider-center-title">
@@ -201,6 +201,43 @@
                 <div class="actions"><button id="create-workflow" type="submit">Submit for approval</button></div>
               </form>
             </div>
+          </div>
+        </section>
+
+        <section id="security-center" class="panel hidden" aria-labelledby="security-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Governance · Security & Access</div>
+              <h2 id="security-center-title">Security & Access Center</h2>
+              <p>Manage members and revoke sessions. Role changes are enforced by the API; at least one active Owner must remain.</p>
+            </div>
+            <button id="security-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="security-message" class="message" role="status" aria-live="polite"></div>
+          <div class="security-grid">
+            <div>
+              <div class="section-heading"><h3>Workspace members</h3><span id="security-member-count" class="hint">0 members</span></div>
+              <div id="security-members" class="security-list"></div>
+            </div>
+            <form id="security-member-form" class="provider-form-panel">
+              <h3>Create workspace member</h3>
+              <div class="field"><label for="security-username">Username</label><input id="security-username" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" autocomplete="off" required /></div>
+              <div class="field"><label for="security-display">Display name</label><input id="security-display" maxlength="80" /></div>
+              <div class="field"><label for="security-password">Temporary password</label><input id="security-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required /><small class="hint">At least 12 characters. Share it securely with the new member.</small></div>
+              <div class="field"><label for="security-role">Workspace role</label><select id="security-role"><option value="developer">Developer</option><option value="viewer">Viewer</option><option value="admin">Admin · Owner only</option><option value="owner">Owner · Owner only</option></select></div>
+              <p class="hint">Usernames are unique across the platform. Admins can create Developer and Viewer accounts only.</p>
+              <div class="actions"><button id="security-create-member" type="submit">Create member</button></div>
+            </form>
+          </div>
+          <div class="security-grid security-lower">
+            <section>
+              <div class="section-heading"><h3>Active sessions</h3><span class="hint">Latest 100</span></div>
+              <div id="security-sessions" class="security-list"></div>
+            </section>
+            <section>
+              <div class="section-heading"><h3>Audit history</h3><span class="hint">Latest 100</span></div>
+              <div id="security-audit" class="security-list"></div>
+            </section>
           </div>
         </section>
         <section id="usage-center" class="panel hidden" aria-labelledby="usage-center-title">

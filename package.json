@@ -15,7 +15,7 @@
     "cf:types": "wrangler types"
   },
   "devDependencies": {
-    "typescript": "latest",
-    "wrangler": "latest"
+    "typescript": "5.9.3",
+    "wrangler": "4.177.0"
   }
 }

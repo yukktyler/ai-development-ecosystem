@@ -16,7 +16,7 @@ if (!handler.includes("globalLock: true") ||
     !handler.includes("quotaGuardReady: false") ||
     !handler.includes("adapterReady: false")) throw new Error("Central assistant production execution gate must remain closed.");
 if (/invokeWorkersAi\s*\(/.test(handler)) throw new Error("Provider adapter must not be connected to production routes.");
-if (pkg.scripts?.["test:workers-ai-adapter"] !== "node scripts/test-workers-ai-adapter.mjs && node scripts/check-workers-ai-adapter.mjs") throw new Error("Adapter test command missing.");
+if (pkg.scripts?.["test:workers-ai-adapter"] !== "node --experimental-strip-types scripts/test-workers-ai-adapter.mjs && node scripts/check-workers-ai-adapter.mjs") throw new Error("Adapter test command missing.");
 if (!ci.includes("npm run test:workers-ai-adapter")) throw new Error("CI must run adapter safety tests.");
 if (/\u0E00-\u0E7F/u.test(adapter + handler + ci)) throw new Error("Thai script is prohibited.");
 console.log("✓ Workers AI adapter remains disconnected and hard-blocked; no paid fallback or production inference path exists.");

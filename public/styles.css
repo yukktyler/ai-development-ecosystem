@@ -23,3 +23,18 @@ button{border:0;border-radius:14px;padding:13px 18px;background:linear-gradient(
 .provider-form-panel .field select:focus,.provider-form-panel .field input:focus{border-color:#4ad7b3;box-shadow:0 0 0 3px #4ad7b322}
 .provider-form-panel button:disabled{opacity:.55;cursor:wait}
 @media(max-width:760px){.provider-heading{align-items:flex-start}.provider-layout{grid-template-columns:1fr}.provider-item,.credential-item{align-items:flex-start}.provider-item-actions{justify-content:flex-end}}
+
+.usage-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.usage-summary>div{display:grid;gap:5px;padding:16px;border:1px solid #2a3a51;background:#0c1626;border-radius:15px}
+.usage-summary span,.usage-summary small{font-size:11px;color:#8fa2bc}
+.usage-summary strong{font-size:22px;color:#f2f6ff;font-weight:650}
+.policy-switches{display:grid;gap:12px;margin-bottom:20px}
+.policy-toggle{display:flex;align-items:flex-start;gap:12px;padding:13px;border:1px solid #2a3a51;background:#111d2e;border-radius:13px;cursor:pointer}
+.policy-toggle input{width:18px;height:18px;margin:2px 0 0;accent-color:#4ad7b3;flex:0 0 auto}
+.policy-toggle span{display:grid;gap:4px}
+.policy-toggle strong{font-size:13px}
+.policy-toggle small{font-size:11px;color:#8fa2bc;line-height:1.5}
+.policy-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.policy-grid .field input{width:100%;border:1px solid #33445d;background:#0b1422;color:#f2f6ff;border-radius:14px;padding:12px 13px;font:inherit;font-size:14px;outline:none}
+.policy-grid .field input:focus{border-color:#4ad7b3;box-shadow:0 0 0 3px #4ad7b322}
+@media(max-width:600px){.usage-summary,.policy-grid{grid-template-columns:1fr}}

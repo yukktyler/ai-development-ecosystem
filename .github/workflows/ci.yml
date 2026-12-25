@@ -17,5 +17,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
-      - run: npm run typecheck
+      - name: TypeScript static check
+        run: npx --yes --package typescript@5.9.3 tsc --noEmit

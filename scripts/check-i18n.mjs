@@ -38,9 +38,11 @@ if (supported.length !== declared.length || supported.some(code => !dictionaries
   throw new Error("Supported locales [" + supported.join(", ") + "] do not match dictionaries [" + declared.join(", ") + "].");
 }
 
-const htmlLocales = [...html.matchAll(/<option value="([a-z]{2})">/g)].map(match => match[1]);
-if (supported.some(code => !htmlLocales.includes(code))) {
-  throw new Error("A supported locale is missing from the language selector.");
+const selectorMatch = html.match(/<select id="language-select"[^>]*>([\\s\\S]*?)<\\/select>/);
+if (!selectorMatch) throw new Error("Global language selector #language-select is missing.");
+const htmlLocales = [...selectorMatch[1].matchAll(/<option value="([a-z]{2})">/g)].map(match => match[1]);
+if (htmlLocales.length !== supported.length || supported.some(code => !htmlLocales.includes(code))) {
+  throw new Error("Global language selector options do not exactly match supported locales.");
 }
 
 const reference = dictionaries.get("km");

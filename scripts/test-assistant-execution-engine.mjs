@@ -52,13 +52,14 @@ assert.deepEqual(result.remainingTaskIds, []);
 assert.equal(original.tasks[0].status, "blocked", "state transitions must be immutable");
 
 assert.throws(() => claimNextAssistantTask(original, { ...gate, paidFallbackAllowed: true }), /safety gate/);
-assert.throws(() => evaluateAssistantExecutionGate({
+const nonAllowlisted = evaluateAssistantExecutionGate({
   globalLock: false, ownerApprovedFreeOnly: true, quotaGuardReady: true,
   adapterReady: true, provider: "openai", modelKey: "paid-model", paidFallbackAllowed: false
-}).allowed && claimNextAssistantTask(original, evaluateAssistantExecutionGate({
-  globalLock: false, ownerApprovedFreeOnly: true, quotaGuardReady: true,
-  adapterReady: true, provider: "openai", modelKey: "paid-model", paidFallbackAllowed: false
-})), /never/);
+});
+assert.equal(nonAllowlisted.allowed, false);
+assert.ok(nonAllowlisted.blockers.includes("PROVIDER_NOT_ALLOWLISTED"));
+assert.ok(nonAllowlisted.blockers.includes("MODEL_NOT_ALLOWLISTED"));
+assert.equal(claimNextAssistantTask(original, nonAllowlisted).claimedTask, null);
 assert.throws(() => completeAssistantTask(original, original.tasks[0].taskId, "No", gate), /running task/);
 assert.throws(() => completeAssistantTask({ ...original, tasks: [{ ...original.tasks[0], status: "running" }, ...original.tasks.slice(1)] }, original.tasks[0].taskId, "", gate), /result/);
 console.log("✓ Execution state machine enforces approval, free-model allowlist, dependencies, and result aggregation.");

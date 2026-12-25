@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const app = readFileSync("public/app.js", "utf8");
+const css = readFileSync("public/styles.css", "utf8");
+const i18n = readFileSync("public/i18n.js", "utf8");
+for (const token of ["function renderAssistantTaskPlan", "message.plan", "task.objective", "task.deliverable", "task.dependsOn", "section.append(list)"]) assert.ok(app.includes(token), token);
+for (const token of [".assistant-task-plan", ".assistant-task-item", ".assistant-task-status"]) assert.ok(css.includes(token), token);
+for (const token of ["Specialist workflow", "Deliverable:", "Depends on:", "លំហូរការងារ Specialist", "专家工作流程"]) assert.ok(i18n.includes(token), token);
+if (/\\u0E00-\\u0E7F/u.test(app + css + i18n)) throw new Error("Thai script is prohibited.");
+const start = app.indexOf("function renderAssistantTaskPlan");
+const end = app.indexOf("function renderAssistantMessages", start);
+if (/innerHTML\\s*=/.test(app.slice(start, end))) throw new Error("Task plan rendering must use safe DOM text APIs.");
+console.log("✓ Assistant task plans render safely with specialist objectives, deliverables, dependencies, and Khmer/Chinese translation.");

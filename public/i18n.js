@@ -166,6 +166,20 @@
       "Loading workspace security…": "កំពុងផ្ទុកសុវត្ថិភាព Workspace…",
       "Workspace access controls loaded.": "បានផ្ទុកការគ្រប់គ្រងសិទ្ធិចូលប្រើ Workspace។",
       "Share the temporary password securely; it is not shown again.": "សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនត្រូវបានបង្ហាញម្តងទៀតទេ។"
+,
+      "English": "អង់គ្លេស",
+      "Research": "ស្រាវជ្រាវ",
+      "Architecture": "ស្ថាបត្យកម្ម",
+      "Coding": "ការសរសេរកូដ",
+      "Quality Assurance": "ការធានាគុណភាព",
+      "Security": "សុវត្ថិភាព",
+      "Deployment": "ការដាក់ឱ្យដំណើរការ",
+      "Product": "ផលិតផល",
+      "Documentation": "ឯកសារបច្ចេកទេស",
+      "Project": "គម្រោង",
+      "Steps": "ជំហាន",
+      "Owner setup is locked until the account owner configures the OWNER_BOOTSTRAP_KEY Worker secret. No default password or public setup key is provided.": "ការបង្កើត Owner ត្រូវបានចាក់សោ រហូតដល់ម្ចាស់គណនីកំណត់ Worker Secret OWNER_BOOTSTRAP_KEY។ មិនមានពាក្យសម្ងាត់លំនាំដើម ឬ Setup Key សាធារណៈទេ។",
+      "Member permissions updated.": "បានធ្វើបច្ចុប្បន្នភាពសិទ្ធិសមាជិក។"
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -319,6 +333,20 @@
       "Loading workspace security…": "正在加载工作区安全信息…",
       "Workspace access controls loaded.": "工作区访问控制已加载。",
       "Share the temporary password securely; it is not shown again.": "请安全地分享临时密码；该密码不会再次显示。"
+,
+      "English": "英语",
+      "Research": "研究",
+      "Architecture": "架构",
+      "Coding": "编码",
+      "Quality Assurance": "质量保证",
+      "Security": "安全",
+      "Deployment": "部署",
+      "Product": "产品",
+      "Documentation": "文档",
+      "Project": "项目",
+      "Steps": "步骤",
+      "Owner setup is locked until the account owner configures the OWNER_BOOTSTRAP_KEY Worker secret. No default password or public setup key is provided.": "所有者初始化已锁定，直到账户所有者配置 OWNER_BOOTSTRAP_KEY Worker 密钥。系统不提供默认密码或公开初始化密钥。",
+      "Member permissions updated.": "成员权限已更新。"
     }
   };
   const supported = new Set(["en","km","zh"]);
@@ -340,6 +368,14 @@
       [/^Revoke all sessions for @(.+)\\?$/, name => current === "km" ? `ដក Session ទាំងអស់របស់ @${name} ឬ?` : `撤销 @${name} 的所有会话？`],
       [/^(\\d+) session\\(s\\) revoked\\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
       [/^Remaining: (.+)$/, amount => current === "km" ? `នៅសល់៖ ${amount}` : `剩余：${amount}`],
+      [/^Archive project “(.+)”? Its tasks and artifacts will be retained\\.$/, name => current === "km" ? `ដាក់គម្រោង “${name}” ក្នុងបណ្ណសារ? Tasks និង Artifacts របស់វានឹងត្រូវបានរក្សាទុក។` : `归档项目“${name}”？其任务和产物将保留。`],
+      [/^Reject this workflow plan\\? Its pending tasks will be cancelled\\.$/, () => current === "km" ? `បដិសេធ Workflow Plan នេះ? Tasks ដែលកំពុងរង់ចាំនឹងត្រូវបានបោះបង់។` : `拒绝此工作流计划？其待处理任务将被取消。`],
+      [/^Revoke every active session for @(.+)$/, name => current === "km" ? `ដក Session សកម្មទាំងអស់របស់ @${name}` : `撤销 @${name} 的所有活动会话`],
+      [/^(\\d+) session\\(s\\)\\.$/, count => current === "km" ? `Session ចំនួន ${count}។` : `${count} 个会话。`],
+      [/^Created (.+) · Expires (.+)$/, (name, expires) => current === "km" ? `បង្កើត ${name} · ផុតកំណត់ ${expires}` : `创建于 ${name} · 到期 ${expires}`],
+      [/^Created (.+) · started (.+) · expires (.+)$/, (name, started, expires) => current === "km" ? `បង្កើត ${name} · ចាប់ផ្តើម ${started} · ផុតកំណត់ ${expires}` : `创建于 ${name} · 开始于 ${started} · 到期 ${expires}`],
+      [/^(.+) · stored encrypted, not verified$/, name => current === "km" ? `${name} · បានអ៊ិនគ្រីបរក្សាទុក មិនទាន់ផ្ទៀងផ្ទាត់` : `${name} · 已加密保存，尚未验证`],
+      [/^(.+)\\. No AI execution was started\\.$/, message => current === "km" ? `${message}។ មិនមាន AI Execution ត្រូវបានចាប់ផ្តើមទេ។` : `${message}。未启动 AI 执行。`],,
       [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`]
     ];
     for (const [pattern, render] of patterns) {

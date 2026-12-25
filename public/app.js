@@ -24,12 +24,16 @@ function showWorkspace(user) {
   loginPanel.classList.add("hidden");
   setupPanel.classList.add("hidden");
   dashboard.classList.remove("hidden");
+  $("hero").classList.add("hidden");
+  $("foundation").classList.add("hidden");
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
   $("user-handle").textContent = `@${user.username}`;
 }
 
 function showLogin() {
   dashboard.classList.add("hidden");
+  $("hero").classList.remove("hidden");
+  $("foundation").classList.remove("hidden");
   setupPanel.classList.add("hidden");
   loginPanel.classList.remove("hidden");
 }

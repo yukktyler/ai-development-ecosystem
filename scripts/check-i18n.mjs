@@ -58,7 +58,7 @@ const visibleText = [...html.matchAll(/>([^<>]+)</g)]
   .filter(value => /[\p{L}]/u.test(value) && value.length > 1);
 const attributes = [...html.matchAll(/\b(?:placeholder|aria-label)="([^"]+)"/g)]
   .map(match => normalize(match[1]));
-const intentionallyUntranslated = new Set(["AI", "Development Ecosystem"]);
+const intentionallyUntranslated = new Set(["AI", "Development Ecosystem", "ខ្មែរ", "简体中文"]);
 const uiStrings = [...new Set([...visibleText, ...attributes])]
   .filter(value => !intentionallyUntranslated.has(value) && !/^https?:\/\//i.test(value));
 

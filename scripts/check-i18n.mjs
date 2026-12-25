@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync("public/i18n.js", "utf8");
 const html = readFileSync("public/index.html", "utf8");
+const app = readFileSync("public/app.js", "utf8");
 const dictionaryStart = source.indexOf("const dictionaries = {");
 const supportedStart = source.indexOf("  const supported = new Set", dictionaryStart);
 if (dictionaryStart < 0 || supportedStart < 0) {
@@ -62,11 +63,35 @@ const intentionallyUntranslated = new Set(["AI", "Development Ecosystem", "ខ�
 const uiStrings = [...new Set([...visibleText, ...attributes])]
   .filter(value => !intentionallyUntranslated.has(value) && !/^https?:\/\//i.test(value));
 
+// Audit static user-facing strings emitted by the browser application.
+const appPatterns = [
+  /\\.textContent\\s*=\\s*"([^"]+)"/g,
+  /\\.innerHTML\\s*=\\s*"([^"]+)"/g,
+  /showMessage\\([^,\\n]+,\\s*"([^"]+)"/g,
+  /(?:confirm|window\\.confirm)\\("([^"]+)"/g,
+  /placeholder\\s*=\\s*"([^"]+)"/g,
+  /new Error\\("([^"]+)"/g
+];
+const dynamicFragments = new Set([
+  "Remaining: ", "Step ", "Workflow ", "Revoked ", "Created @",
+  "Revoke all sessions for @", "Archive project “",
+  "Reject this workflow plan? Its pending tasks will be cancelled.",
+  "Revoke every active session for @"
+]);
+const appStrings = new Set();
+for (const pattern of appPatterns) {
+  for (const match of app.matchAll(pattern)) {
+    const value = normalize(match[1]);
+    if (value && !dynamicFragments.has(value) && /[\\p{L}]/u.test(value)) appStrings.add(value);
+  }
+}
+const allUiStrings = [...new Set([...uiStrings, ...appStrings])];
+
 for (const code of supported.filter(code => code !== "en")) {
-  const missing = uiStrings.filter(value => !dictionaries.get(code).has(value));
+  const missing = allUiStrings.filter(value => !dictionaries.get(code).has(value));
   if (missing.length) {
     throw new Error(code + " is missing " + missing.length + " static UI translations: " + missing.join(" | "));
   }
-  console.log("✓ " + code + ": " + dictionaries.get(code).size + " unique translations; " + uiStrings.length + " static UI strings covered");
+  console.log("✓ " + code + ": " + dictionaries.get(code).size + " unique translations; " + allUiStrings.length + " static HTML/app strings covered");
 }
 console.log("✓ " + supported.length + " supported locales match the selector and dictionary declarations");

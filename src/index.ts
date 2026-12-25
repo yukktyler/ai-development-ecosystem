@@ -1888,6 +1888,19 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     });
     const persistedPlan = { ...plan, orchestration: { ...orchestration, executionGate } };
     const reply = formatAssistantTaskPlan(plan);
+    const taskRunStatements = [
+      env.DB.prepare(
+        `INSERT INTO assistant_task_runs
+         (id, organization_id, conversation_id, status, execution_gate_json, provider_calls_allowed, paid_fallback_allowed)
+         VALUES (?, ?, ?, 'paused', ?, 0, 0)`
+      ).bind(planId, user.organization_id, currentConversationId, JSON.stringify(executionGate)),
+      ...orchestration.tasks.map(task => env.DB.prepare(
+        `INSERT INTO assistant_task_steps
+         (id, task_run_id, organization_id, task_order, specialist, objective, deliverable, depends_on_json, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'blocked')`
+      ).bind(task.taskId, planId, user.organization_id, task.order, task.specialist,
+        task.objective, task.deliverable, JSON.stringify(task.dependsOn)))
+    ];
     await env.DB.batch([
       env.DB.prepare(
         "INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status) VALUES (?, ?, ?, 'user', ?, 'received')"
@@ -1900,7 +1913,8 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       ).bind(planId, user.organization_id, currentConversationId, userMessageId, assistantMessageId, JSON.stringify(persistedPlan)),
       env.DB.prepare(
         "UPDATE assistant_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ?"
-      ).bind(currentConversationId, user.organization_id)
+      ).bind(currentConversationId, user.organization_id),
+      ...taskRunStatements
     ]);
     await audit(env, "assistant.message.received", user.id, "success", user.organization_id, "user");
     return json({
@@ -1913,6 +1927,45 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
         { id: assistantMessageId, role: "assistant", content: reply, status: "blocked", plan: persistedPlan }
       ]
     }, 201);
+  }
+
+  const planMatch = path.match(/^\/api\/assistant\/plans\/([0-9a-f-]{36})$/i);
+  if (planMatch && request.method === "GET") {
+    const run = await env.DB.prepare(
+      `SELECT id, conversation_id, status, execution_gate_json,
+              provider_calls_allowed, paid_fallback_allowed, created_at, updated_at
+       FROM assistant_task_runs
+       WHERE id = ? AND organization_id = ?`
+    ).bind(planMatch[1], user.organization_id).first<{
+      id: string; conversation_id: string; status: string; execution_gate_json: string;
+      provider_calls_allowed: number; paid_fallback_allowed: number; created_at: string; updated_at: string;
+    }>();
+    if (!run) return json({ error: "Assistant task plan not found." }, 404);
+    const steps = await env.DB.prepare(
+      `SELECT id, task_order, specialist, objective, deliverable, depends_on_json,
+              status, result_text, created_at, updated_at
+       FROM assistant_task_steps
+       WHERE task_run_id = ? AND organization_id = ?
+       ORDER BY task_order ASC`
+    ).bind(run.id, user.organization_id).all();
+    let executionGate: unknown = null;
+    try { executionGate = JSON.parse(run.execution_gate_json); } catch { executionGate = null; }
+    const tasks = (steps.results || []).map((step: Record<string, unknown>) => {
+      let dependsOn: unknown = [];
+      try { dependsOn = JSON.parse(String(step.depends_on_json)); } catch { dependsOn = []; }
+      const { depends_on_json: _ignored, ...rest } = step;
+      return { ...rest, dependsOn };
+    });
+    return json({
+      success: true,
+      taskRun: {
+        id: run.id, conversationId: run.conversation_id, status: run.status,
+        executionGate, providerCallsAllowed: run.provider_calls_allowed === 1,
+        paidFallbackAllowed: run.paid_fallback_allowed === 1,
+        createdAt: run.created_at, updatedAt: run.updated_at, tasks
+      },
+      aiExecutionEnabled: false
+    });
   }
 
   const messagePath = path.split("/");

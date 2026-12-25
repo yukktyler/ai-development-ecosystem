@@ -21,3 +21,5 @@ jobs:
         run: npm exec --yes --package=typescript@5.9.3 -- tsc --version
       - name: TypeScript static check
         run: npm exec --yes --package=typescript@5.9.3 -- tsc --noEmit --pretty false
+      - name: Validate Cloudflare Worker bundle (dry run)
+        run: npm exec --yes --package=wrangler@4 -- wrangler deploy --dry-run

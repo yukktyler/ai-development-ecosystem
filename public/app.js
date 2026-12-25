@@ -24,6 +24,7 @@ function showWorkspace(user) {
   loginPanel.classList.add("hidden");
   setupPanel.classList.add("hidden");
   dashboard.classList.remove("hidden");
+  $("dashboard-home").classList.remove("hidden");
   $("provider-center").classList.add("hidden");
   $("hero").classList.add("hidden");
   $("foundation").classList.add("hidden");
@@ -234,7 +235,8 @@ async function loadProviderCenter() {
 }
 
 $("open-providers").addEventListener("click", async () => {
-  $("dashboard").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.remove("hidden");
   showMessage($("provider-message"), "Loading providers…");
   try {
@@ -247,6 +249,7 @@ $("open-providers").addEventListener("click", async () => {
 
 $("provider-back").addEventListener("click", () => {
   $("provider-center").classList.add("hidden");
+  $("dashboard-home").classList.remove("hidden");
   $("dashboard").classList.remove("hidden");
 });
 

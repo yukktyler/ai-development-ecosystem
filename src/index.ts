@@ -1801,10 +1801,94 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+
+async function handleAssistant(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+
+  if (path === "/api/assistant/conversations" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT c.id, c.title, c.created_at, c.updated_at,
+              (SELECT COUNT(*) FROM assistant_messages m WHERE m.conversation_id = c.id AND m.organization_id = c.organization_id) AS message_count
+       FROM assistant_conversations c
+       WHERE c.organization_id = ?
+       ORDER BY c.updated_at DESC LIMIT 30`
+    ).bind(user.organization_id).all();
+    return json({ conversations: result.results || [], aiExecutionEnabled: false });
+  }
+
+  if (path === "/api/assistant/messages" && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    const body = await readJson(request);
+    const content = typeof body?.content === "string" ? body.content.trim() : "";
+    const conversationId = typeof body?.conversationId === "string" ? body.conversationId : "";
+    if (!content || content.length > 12000 || /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(content)) {
+      return json({ error: "Enter a message between 1 and 12,000 characters." }, 400);
+    }
+
+    const recent = await env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM assistant_messages WHERE organization_id = ? AND role = 'user' AND created_at >= datetime('now', '-1 minute')"
+    ).bind(user.organization_id).first<{ count: number }>();
+    if ((recent?.count || 0) >= 20) return json({ error: "Message limit reached. Please wait a minute and try again." }, 429);
+
+    let currentConversationId = conversationId;
+    if (currentConversationId) {
+      const existing = await env.DB.prepare(
+        "SELECT id FROM assistant_conversations WHERE id = ? AND organization_id = ?"
+      ).bind(currentConversationId, user.organization_id).first<{ id: string }>();
+      if (!existing) return json({ error: "Conversation not found." }, 404);
+    } else {
+      currentConversationId = crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO assistant_conversations (id, organization_id, created_by, title) VALUES (?, ?, ?, ?)"
+      ).bind(currentConversationId, user.organization_id, user.id, content.replace(/\\s+/g, " ").slice(0, 72)).run();
+    }
+
+    const userMessageId = crypto.randomUUID();
+    const assistantMessageId = crypto.randomUUID();
+    const reply = "Your request has been saved. AI execution is currently disabled by the workspace safety policy. No model was called and no usage was charged. Real AI work will begin only after an explicitly approved free-only execution route is configured.";
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status) VALUES (?, ?, ?, 'user', ?, 'received')"
+      ).bind(userMessageId, currentConversationId, user.organization_id, content),
+      env.DB.prepare(
+        "INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status) VALUES (?, ?, ?, 'assistant', ?, 'blocked')"
+      ).bind(assistantMessageId, currentConversationId, user.organization_id, reply),
+      env.DB.prepare(
+        "UPDATE assistant_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ?"
+      ).bind(currentConversationId, user.organization_id)
+    ]);
+    await audit(env, "assistant.message.received", user.id, "success", user.organization_id, "user");
+    return json({
+      success: true,
+      conversationId: currentConversationId,
+      aiExecutionEnabled: false,
+      messages: [
+        { id: userMessageId, role: "user", content, status: "received" },
+        { id: assistantMessageId, role: "assistant", content: reply, status: "blocked" }
+      ]
+    }, 201);
+  }
+
+  const messagesMatch = path.match(/^\\/api\\/assistant\\/conversations\\/([0-9a-f-]{36})\\/messages$/i);
+  if (messagesMatch && request.method === "GET") {
+    const conversation = await env.DB.prepare(
+      "SELECT id FROM assistant_conversations WHERE id = ? AND organization_id = ?"
+    ).bind(messagesMatch[1], user.organization_id).first<{ id: string }>();
+    if (!conversation) return json({ error: "Conversation not found." }, 404);
+    const result = await env.DB.prepare(
+      "SELECT id, role, content, status, created_at FROM assistant_messages WHERE conversation_id = ? AND organization_id = ? ORDER BY created_at, rowid LIMIT 200"
+    ).bind(conversation.id, user.organization_id).all();
+    return json({ messages: result.results || [], aiExecutionEnabled: false });
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
 async function handleApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
 
-  if (url.pathname.startsWith("/api/auth/")) {
+  if (url.pathname === "/api/assistant/conversations" || url.pathname.startsWith("/api/assistant/")) {\n    return handleAssistant(request, env, url.pathname);\n  }\n\n  if (url.pathname.startsWith("/api/auth/")) {
     return handleAuth(request, env, url.pathname);
   }
 
@@ -1844,7 +1928,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "execution-detail-export-audit-20261225-2355"
+        releaseId: "central-assistant-chat-foundation-20261226-0010"
       });
     } catch {
       return json({

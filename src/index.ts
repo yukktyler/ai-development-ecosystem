@@ -350,8 +350,8 @@ async function handleUsagePolicy(request: Request, env: Env): Promise<Response> 
   if (allowAiExecution === null || allowPaidModels === null || requireApproval === null ||
       typeof monthlyBudgetUsd !== "number" || !Number.isFinite(monthlyBudgetUsd) || monthlyBudgetUsd < 0 || monthlyBudgetUsd > 10000 ||
       typeof dailyBudgetUsd !== "number" || !Number.isFinite(dailyBudgetUsd) || dailyBudgetUsd < 0 || dailyBudgetUsd > 1000 ||
-      !Number.isInteger(maxConcurrentRuns) || maxConcurrentRuns < 1 || maxConcurrentRuns > 10 ||
-      !Number.isInteger(maxTokensPerRequest) || maxTokensPerRequest < 256 || maxTokensPerRequest > 32768) {
+      typeof maxConcurrentRuns !== "number" || !Number.isInteger(maxConcurrentRuns) || maxConcurrentRuns < 1 || maxConcurrentRuns > 10 ||
+      typeof maxTokensPerRequest !== "number" || !Number.isInteger(maxTokensPerRequest) || maxTokensPerRequest < 256 || maxTokensPerRequest > 32768) {
     return json({ error: "One or more AI policy values are invalid." }, 400);
   }
   if (dailyBudgetUsd > monthlyBudgetUsd) return json({ error: "Daily budget cannot exceed monthly budget." }, 400);

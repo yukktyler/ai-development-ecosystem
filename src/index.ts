@@ -771,6 +771,71 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     });
   }
 
+  if (path === "/api/executions/analytics" && request.method === "GET") {
+    if (user.role !== "owner") return json({ error: "Owner permission required to view execution analytics." }, 403);
+    const params = new URL(request.url).searchParams;
+    const requestedDays = Number(params.get("days") || 30);
+    const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
+    const windowModifier = String(days);
+    const [summary, retries, projects] = await Promise.all([
+      env.DB.prepare(
+        `SELECT COUNT(*) AS total,
+                SUM(CASE WHEN j.status = 'completed' THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN j.status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                SUM(CASE WHEN j.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled,
+                SUM(CASE WHEN j.status IN ('queued','running') THEN 1 ELSE 0 END) AS active,
+                COALESCE(AVG((SELECT AVG(a.duration_ms) FROM execution_attempts a
+                              WHERE a.execution_job_id = j.id AND a.organization_id = j.organization_id
+                                AND a.duration_ms IS NOT NULL)), 0) AS avg_duration_ms
+         FROM execution_jobs j
+         WHERE j.organization_id = ? AND j.created_at >= datetime('now', '-' || ? || ' days')`
+      ).bind(user.organization_id, windowModifier).first<Record<string, number>>(),
+      env.DB.prepare(
+        `SELECT COUNT(*) AS total,
+                SUM(CASE WHEN status = 'succeeded' THEN 1 ELSE 0 END) AS succeeded
+         FROM execution_attempts
+         WHERE organization_id = ? AND attempt_number > 1
+           AND started_at >= datetime('now', '-' || ? || ' days')`
+      ).bind(user.organization_id, windowModifier).first<Record<string, number>>(),
+      env.DB.prepare(
+        `SELECT p.id, p.name,
+                COUNT(j.id) AS total,
+                SUM(CASE WHEN j.status = 'completed' THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN j.status = 'failed' THEN 1 ELSE 0 END) AS failed,
+                COALESCE(AVG((SELECT AVG(a.duration_ms) FROM execution_attempts a
+                              WHERE a.execution_job_id = j.id AND a.organization_id = j.organization_id
+                                AND a.duration_ms IS NOT NULL)), 0) AS avg_duration_ms
+         FROM projects p
+         LEFT JOIN execution_jobs j ON j.project_id = p.id AND j.organization_id = p.organization_id
+           AND j.created_at >= datetime('now', '-' || ? || ' days')
+         WHERE p.organization_id = ?
+         GROUP BY p.id, p.name
+         HAVING COUNT(j.id) > 0
+         ORDER BY total DESC, p.name ASC LIMIT 10`
+      ).bind(windowModifier, user.organization_id).all()
+    ]);
+    const retryTotal = Number(retries?.total || 0);
+    const retrySucceeded = Number(retries?.succeeded || 0);
+    return json({
+      success: true,
+      days,
+      summary: {
+        total: Number(summary?.total || 0),
+        completed: Number(summary?.completed || 0),
+        failed: Number(summary?.failed || 0),
+        cancelled: Number(summary?.cancelled || 0),
+        active: Number(summary?.active || 0),
+        avgDurationMs: Math.round(Number(summary?.avg_duration_ms || 0)),
+        retryTotal,
+        retrySucceeded,
+        retrySuccessRate: retryTotal ? Math.round((retrySucceeded / retryTotal) * 100) : null
+      },
+      projects: projects.results || [],
+      providerRequestsSent: 0,
+      usageCharged: false
+    });
+  }
+
   if (path === "/api/executions" && request.method === "GET") {
     const result = await env.DB.prepare(
       `SELECT j.id, j.project_id, j.workflow_run_id, j.status, j.execution_mode,

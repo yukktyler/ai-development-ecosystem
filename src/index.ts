@@ -2,6 +2,7 @@ import { buildAssistantTaskPlan, formatAssistantTaskPlan } from "./ai/task-plann
 import { buildFreeModelRoute } from "./ai/model-router.mjs";
 import { buildAssistantExecutionGraph } from "./ai/task-orchestrator.mjs";
 import { evaluateAssistantExecutionGate } from "./ai/execution-engine.mjs";
+import { buildAssistantTaskContext } from "./ai/execution-engine.mjs";
 
 export interface Env {
   DB: D1Database;
@@ -1966,6 +1967,57 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       },
       aiExecutionEnabled: false
     });
+  }
+
+  const contextMatch = path.match(/^\\/api\\/assistant\\/plans\\/([0-9a-f-]{36})\\/context\\/([1-9][0-9]?)$/i);
+  if (contextMatch && request.method === "GET") {
+    const run = await env.DB.prepare(
+      `SELECT id FROM assistant_task_runs
+       WHERE id = ? AND organization_id = ?`
+    ).bind(contextMatch[1], user.organization_id).first<{ id: string }>();
+    if (!run) return json({ error: "Assistant task plan not found." }, 404);
+
+    const storedSteps = await env.DB.prepare(
+      `SELECT id, task_order, specialist, objective, deliverable, depends_on_json,
+              status, result_text
+       FROM assistant_task_steps
+       WHERE task_run_id = ? AND organization_id = ?
+       ORDER BY task_order ASC`
+    ).bind(run.id, user.organization_id).all<{
+      id: string; task_order: number; specialist: string; objective: string;
+      deliverable: string; depends_on_json: string; status: string; result_text: string | null;
+    }>();
+    const tasks = (storedSteps.results || []).map(step => {
+      let dependsOn: unknown;
+      try { dependsOn = JSON.parse(step.depends_on_json); }
+      catch { throw new Error("Stored specialist dependency data is invalid."); }
+      if (!Array.isArray(dependsOn) || dependsOn.some(id => typeof id !== "string")) {
+        throw new Error("Stored specialist dependency data is invalid.");
+      }
+      return {
+        taskId: step.id,
+        order: step.task_order,
+        specialist: step.specialist,
+        objective: step.objective,
+        deliverable: step.deliverable,
+        dependsOn,
+        status: step.status,
+        ...(typeof step.result_text === "string" ? { result: step.result_text } : {})
+      };
+    });
+    const order = Number(contextMatch[2]);
+    const task = tasks.find(candidate => candidate.order === order);
+    if (!task) return json({ error: "Specialist task not found." }, 404);
+    if (task.status !== "ready" && task.status !== "running") {
+      return json({ error: "Specialist task is not ready for context handoff.", code: "TASK_NOT_READY" }, 409);
+    }
+    try {
+      const context = buildAssistantTaskContext({ version: 1, planId: run.id, tasks }, task.taskId);
+      return json({ success: true, context, providerCallAllowed: false, aiExecutionEnabled: false });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Specialist context is unavailable.";
+      return json({ error: message, code: "SPECIALIST_CONTEXT_BLOCKED" }, 409);
+    }
   }
 
   const messagePath = path.split("/");

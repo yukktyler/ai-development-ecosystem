@@ -10,7 +10,7 @@ if (dictionaryStart < 0 || supportedStart < 0) {
 
 const dictionaryText = source.slice(dictionaryStart, supportedStart);
 const dictionaries = new Map([["en", new Map()]]);
-const localeBlocks = [...dictionaryText.matchAll(/(?:^|\n)    ([a-z]{2}): \{([\s\S]*?)\n    \}/g)];
+const localeBlocks = [...dictionaryText.matchAll(/(?:^|\n)    ([a-z]{2}): \{\n([\s\S]*?)\n    \}/g)];
 
 for (const block of localeBlocks) {
   const locale = block[1];

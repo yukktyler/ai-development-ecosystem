@@ -17,5 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: TypeScript static check
-        run: npx --yes --package typescript@5.9.3 tsc --noEmit
+      - name: Install pinned TypeScript compiler
+        run: npm install --global typescript@5.9.3
+      - name: Run TypeScript static check
+        run: tsc --noEmit --pretty false

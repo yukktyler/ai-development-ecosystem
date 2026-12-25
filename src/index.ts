@@ -965,7 +965,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       "SELECT id FROM execution_jobs WHERE id = ? AND organization_id = ?"
     ).bind(logsMatch[1], user.organization_id).first<{ id: string }>();
     if (!job) return json({ error: "Execution job not found." }, 404);
-    const [result, attempts] = await Promise.all([
+    const [result, attempts, steps] = await Promise.all([
       env.DB.prepare(
         `SELECT id, event_type, level, message, metadata_json, created_at
          FROM execution_events
@@ -977,12 +977,25 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
          FROM execution_attempts
          WHERE execution_job_id = ? AND organization_id = ?
          ORDER BY attempt_number DESC LIMIT 50`
-      ).bind(job.id, user.organization_id).all()
+      ).bind(job.id, user.organization_id).all(),
+      env.DB.prepare(
+        `SELECT ws.id, ws.step_name, ws.status, ws.attempt, ws.result_json, ws.error_json,
+                t.title AS task_title, t.status AS task_status, t.output_json AS task_output_json
+         FROM workflow_steps ws
+         JOIN workflow_runs w ON w.id = ws.workflow_run_id
+         JOIN projects p ON p.id = w.project_id AND p.organization_id = ?
+         LEFT JOIN tasks t ON t.id = ws.task_id AND t.project_id = p.id
+         WHERE ws.workflow_run_id = (
+           SELECT workflow_run_id FROM execution_jobs WHERE id = ? AND organization_id = ?
+         )
+         ORDER BY ws.rowid ASC LIMIT 100`
+      ).bind(user.organization_id, job.id, user.organization_id).all()
     ]);
     return json({
       success: true, executionId: job.id,
       events: result.results || [],
-      attempts: attempts.results || []
+      attempts: attempts.results || [],
+      steps: steps.results || []
     });
   }
 
@@ -1767,7 +1780,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "execution-report-dashboard-20261225-2315"
+        releaseId: "execution-step-inspector-20261225-2325"
       });
     } catch {
       return json({

@@ -198,6 +198,16 @@
       "Save": "រក្សាទុក",
       "Approve plan": "អនុម័តផែនការ",
       "Reject": "បដិសេធ"
+      "Create the first Owner": "បង្កើត Owner ដំបូង",
+      "Strong password (12–128 characters)": "ពាក្យសម្ងាត់រឹងមាំ (12–128 តួអក្សរ)",
+      "Create Owner workspace": "បង្កើត Workspace របស់ Owner",
+      "Manage supported AI providers and encrypted credentials. No provider calls run until you choose a model and approve usage.": "គ្រប់គ្រង AI Providers ដែលគាំទ្រ និងព័ត៌មានសម្ងាត់ដែលបានអ៊ិនគ្រីប។ មិនមានការហៅ Provider ទេ រហូតដល់អ្នកជ្រើសរើស Model និងអនុម័តការប្រើប្រាស់។",
+      "Provider": "Provider",
+      "Project type": "ប្រភេទគម្រោង",
+      "Your agent team": "ក្រុម Agent របស់អ្នក",
+      "Add step": "បន្ថែមជំហាន",
+      "Workspace role": "តួនាទី Workspace",
+      "Require Owner approval": "ទាមទារការអនុម័តពី Owner"
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -383,6 +393,28 @@
       "Save": "保存",
       "Approve plan": "批准计划",
       "Reject": "拒绝"
+      "Build with an": "与",
+      "Use your Owner username and password.": "使用所有者用户名和密码。",
+      "First-time setup": "首次设置",
+      "Owner bootstrap can only be completed once, using the private Worker secret.": "只能使用私有 Worker 密钥完成一次所有者初始化。",
+      "Display name": "显示名称",
+      "Workspace name": "工作区名称",
+      "The bootstrap key is never stored in the browser after submission. This setup closes automatically after the first Owner is created.": "提交后，初始化密钥不会保存在浏览器中。创建首位所有者后，此设置页面将自动关闭。",
+      "Owner control center": "所有者控制中心",
+      "AI Provider Center": "AI 提供商中心",
+      "Loading providers…": "正在加载提供商…",
+      "No provider keys saved yet.": "尚未保存任何提供商密钥。",
+      "Save a provider key": "保存提供商密钥",
+      "API key": "API 密钥",
+      "Description": "描述",
+      "Create project": "创建项目",
+      "Create an agent profile": "创建代理配置",
+      "Workflow name": "工作流名称",
+      "Security & Access Center": "安全与访问中心",
+      "Temporary password": "临时密码",
+      "Create member": "创建成员",
+      "Allow paid models": "允许使用付费模型",
+      "Save AI policy": "保存 AI 策略"
     }
   };
   const supported = new Set(["en","km","zh"]);

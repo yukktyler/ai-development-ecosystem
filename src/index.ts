@@ -316,6 +316,173 @@ async function loadAiPolicy(env: Env, organizationId: string): Promise<Record<st
   };
 }
 
+type ProjectRow = {
+  id: string;
+  organization_id: string;
+  name: string;
+  description: string | null;
+  project_type: string | null;
+  status: string;
+  default_language: string | null;
+  repository_url: string | null;
+  repository_provider: string | null;
+  default_branch: string;
+  visibility: string;
+  created_by: string | null;
+  updated_by: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+const PROJECT_TYPES = new Set(["website", "api", "mobile_app", "desktop_app", "ai_agent", "automation", "other"]);
+const PROJECT_STATUSES = new Set(["planning", "active", "paused", "completed", "archived"]);
+const PROJECT_LANGUAGES = new Set(["en", "km", "zh"]);
+
+function parseRepositoryUrl(value: unknown): { url: string; provider: string } | null | false {
+  if (value === null || value === "") return null;
+  if (typeof value !== "string") return false;
+  const safe = safeProviderEndpoint(value);
+  if (!safe) return false;
+  const host = new URL(safe).hostname.toLowerCase();
+  const provider = host === "github.com" ? "github"
+    : host === "gitlab.com" ? "gitlab"
+    : host === "bitbucket.org" ? "bitbucket"
+    : "custom";
+  return { url: safe, provider };
+}
+
+const PROJECT_SELECT = `SELECT p.*,
+  (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id) AS task_count,
+  (SELECT COUNT(*) FROM artifacts a WHERE a.project_id = p.id) AS artifact_count,
+  (SELECT COUNT(*) FROM workflow_runs w WHERE w.project_id = p.id) AS workflow_run_count
+  FROM projects p`;
+
+async function handleProjects(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+
+  if (path === "/api/projects" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      PROJECT_SELECT + " WHERE p.organization_id = ? ORDER BY p.updated_at DESC, p.created_at DESC"
+    ).bind(user.organization_id).all();
+    return json({ projects: result.results || [] });
+  }
+
+  const projectMatch = path.match(/^\\/api\\/projects\\/([0-9a-f-]{36})$/i);
+  if (projectMatch && request.method === "GET") {
+    const project = await env.DB.prepare(
+      PROJECT_SELECT + " WHERE p.organization_id = ? AND p.id = ? LIMIT 1"
+    ).bind(user.organization_id, projectMatch[1]).first();
+    if (!project) return json({ error: "Project not found" }, 404);
+    return json({ project });
+  }
+
+  if (request.method === "POST" && path === "/api/projects") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (!["owner", "admin", "developer"].includes(user.role)) return json({ error: "Project creation permission required" }, 403);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const projectType = typeof body.projectType === "string" ? body.projectType : "website";
+    const defaultLanguage = typeof body.defaultLanguage === "string" ? body.defaultLanguage : "en";
+    const status = "planning";
+    const visibility = body.visibility === "public" ? "public" : "private";
+    const defaultBranch = typeof body.defaultBranch === "string" ? body.defaultBranch.trim() : "main";
+    const repository = parseRepositoryUrl(body.repositoryUrl);
+
+    if (!name || name.length > 100 || /[\\x00-\\x1F\\x7F]/.test(name) ||
+        description.length > 2000 || /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(description) ||
+        !PROJECT_TYPES.has(projectType) || !PROJECT_LANGUAGES.has(defaultLanguage) ||
+        !/^[A-Za-z0-9._/-]{1,120}$/.test(defaultBranch) || defaultBranch.includes("..") ||
+        (repository === false)) {
+      return json({ error: "One or more project fields are invalid." }, 400);
+    }
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM projects WHERE organization_id = ? AND lower(name) = lower(?)"
+    ).bind(user.organization_id, name).first<{ id: string }>();
+    if (duplicate) return json({ error: "A project with this name already exists." }, 409);
+
+    const id = crypto.randomUUID();
+    await env.DB.prepare(
+      `INSERT INTO projects
+       (id, organization_id, name, description, project_type, status, default_language,
+        repository_url, repository_provider, default_branch, visibility, created_by, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      id, user.organization_id, name, description || null, projectType, status, defaultLanguage,
+      repository?.url || null, repository?.provider || null, defaultBranch, visibility, user.id, user.id
+    ).run();
+    await audit(env, "project.create", user.id, "success", user.organization_id, "user");
+    const project = await env.DB.prepare(
+      PROJECT_SELECT + " WHERE p.organization_id = ? AND p.id = ? LIMIT 1"
+    ).bind(user.organization_id, id).first();
+    return json({ success: true, project }, 201);
+  }
+
+  if (projectMatch && request.method === "PATCH") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (!["owner", "admin", "developer"].includes(user.role)) return json({ error: "Project update permission required" }, 403);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+    const current = await env.DB.prepare(
+      "SELECT * FROM projects WHERE organization_id = ? AND id = ?"
+    ).bind(user.organization_id, projectMatch[1]).first<ProjectRow>();
+    if (!current) return json({ error: "Project not found" }, 404);
+
+    const name = body.name === undefined ? current.name : typeof body.name === "string" ? body.name.trim() : "";
+    const description = body.description === undefined ? current.description : typeof body.description === "string" ? body.description.trim() : null;
+    const projectType = body.projectType === undefined ? (current.project_type || "website") : body.projectType;
+    const defaultLanguage = body.defaultLanguage === undefined ? (current.default_language || "en") : body.defaultLanguage;
+    const status = body.status === undefined ? current.status : body.status;
+    const visibility = body.visibility === undefined ? current.visibility : body.visibility;
+    const defaultBranch = body.defaultBranch === undefined ? current.default_branch : body.defaultBranch;
+    const repository = body.repositoryUrl === undefined
+      ? (current.repository_url ? { url: current.repository_url, provider: current.repository_provider || "custom" } : null)
+      : parseRepositoryUrl(body.repositoryUrl);
+
+    if (!name || name.length > 100 || /[\\x00-\\x1F\\x7F]/.test(name) ||
+        (description !== null && (typeof description !== "string" || description.length > 2000 || /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(description))) ||
+        typeof projectType !== "string" || !PROJECT_TYPES.has(projectType) ||
+        typeof defaultLanguage !== "string" || !PROJECT_LANGUAGES.has(defaultLanguage) ||
+        typeof status !== "string" || !PROJECT_STATUSES.has(status) ||
+        typeof visibility !== "string" || !["private", "public"].includes(visibility) ||
+        typeof defaultBranch !== "string" || !/^[A-Za-z0-9._/-]{1,120}$/.test(defaultBranch) || defaultBranch.includes("..") ||
+        repository === false) {
+      return json({ error: "One or more project fields are invalid." }, 400);
+    }
+    if (status === "archived" && !["owner", "admin"].includes(user.role)) {
+      return json({ error: "Only Owner or Admin can archive a project." }, 403);
+    }
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM projects WHERE organization_id = ? AND lower(name) = lower(?) AND id <> ?"
+    ).bind(user.organization_id, name, current.id).first<{ id: string }>();
+    if (duplicate) return json({ error: "A project with this name already exists." }, 409);
+
+    await env.DB.prepare(
+      `UPDATE projects
+       SET name = ?, description = ?, project_type = ?, status = ?, default_language = ?,
+           repository_url = ?, repository_provider = ?, default_branch = ?, visibility = ?,
+           updated_by = ?, archived_at = CASE WHEN ? = 'archived' THEN COALESCE(archived_at, CURRENT_TIMESTAMP) ELSE NULL END,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE organization_id = ? AND id = ?`
+    ).bind(
+      name, description || null, projectType, status, defaultLanguage,
+      repository?.url || null, repository?.provider || null, defaultBranch, visibility,
+      user.id, status, user.organization_id, current.id
+    ).run();
+    await audit(env, status === "archived" ? "project.archive" : "project.update", user.id, "success", user.organization_id, "user");
+    const project = await env.DB.prepare(
+      PROJECT_SELECT + " WHERE p.organization_id = ? AND p.id = ? LIMIT 1"
+    ).bind(user.organization_id, current.id).first();
+    return json({ success: true, project });
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
 async function handleUsagePolicy(request: Request, env: Env): Promise<Response> {
   const user = await currentUser(request, env);
   if (!user) return json({ error: "Authentication required" }, 401);
@@ -669,6 +836,10 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   if (url.pathname === "/api/providers" || url.pathname.startsWith("/api/providers/")) {
     return handleProviders(request, env, url.pathname);
+  }
+
+  if (url.pathname === "/api/projects" || /^\\/api\\/projects\\/[0-9a-f-]{36}$/i.test(url.pathname)) {
+    return handleProjects(request, env, url.pathname);
   }
 
   if (url.pathname === "/api/usage/policy") {

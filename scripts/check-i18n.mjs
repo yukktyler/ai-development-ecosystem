@@ -65,12 +65,12 @@ const uiStrings = [...new Set([...visibleText, ...attributes])]
 
 // Audit static user-facing strings emitted by the browser application.
 const appPatterns = [
-  /\\.textContent\\s*=\\s*"([^"]+)"/g,
-  /\\.innerHTML\\s*=\\s*"([^"]+)"/g,
-  /showMessage\\([^,\\n]+,\\s*"([^"]+)"/g,
-  /(?:confirm|window\\.confirm)\\("([^"]+)"/g,
-  /placeholder\\s*=\\s*"([^"]+)"/g,
-  /new Error\\("([^"]+)"/g
+  /\.textContent\s*=\s*"([^"]+)"/g,
+  /\.innerHTML\s*=\s*"([^"]+)"/g,
+  /showMessage\([^,\n]+,\s*"([^"]+)"/g,
+  /(?:confirm|window\.confirm)\("([^"]+)"/g,
+  /placeholder\s*=\s*"([^"]+)"/g,
+  /new Error\("([^"]+)"/g
 ];
 const dynamicFragments = new Set([
   "Remaining: ", "Step ", "Workflow ", "Revoked ", "Created @",
@@ -82,7 +82,7 @@ const appStrings = new Set();
 for (const pattern of appPatterns) {
   for (const match of app.matchAll(pattern)) {
     const value = normalize(match[1]);
-    if (value && !dynamicFragments.has(value) && /[\\p{L}]/u.test(value)) appStrings.add(value);
+    if (value && !dynamicFragments.has(value) && /[\p{L}]/u.test(value)) appStrings.add(value);
   }
 }
 const allUiStrings = [...new Set([...uiStrings, ...appStrings])];

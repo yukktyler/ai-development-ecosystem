@@ -38,3 +38,25 @@ button{border:0;border-radius:14px;padding:13px 18px;background:linear-gradient(
 .policy-grid .field input{width:100%;border:1px solid #33445d;background:#0b1422;color:#f2f6ff;border-radius:14px;padding:12px 13px;font:inherit;font-size:14px;outline:none}
 .policy-grid .field input:focus{border-color:#4ad7b3;box-shadow:0 0 0 3px #4ad7b322}
 @media(max-width:600px){.usage-summary,.policy-grid{grid-template-columns:1fr}}
+
+.project-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:20px;margin-top:18px}
+.project-list-panel{min-width:0}
+.section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.section-heading h3{font-size:14px;margin:0}
+.project-list{display:grid;gap:12px}
+.project-item{padding:15px;border:1px solid #2a3a51;background:#0c1626;border-radius:16px;display:grid;gap:12px}
+.project-item-heading,.project-item-footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.project-item-heading>div{display:grid;gap:4px;min-width:0}
+.project-item-heading strong{font-size:14px;overflow-wrap:anywhere}
+.project-status{font-size:10px;text-transform:uppercase;letter-spacing:.06em;border:1px solid #38506a;border-radius:99px;padding:5px 8px;color:#b7c7da;white-space:nowrap}
+.project-status.status-active{color:#69dfbd;border-color:#276b5c}
+.project-status.status-archived{color:#a0a9b7;border-color:#3d4654}
+.project-description{font-size:12px;color:#b5c4d8;line-height:1.6;margin:0;overflow-wrap:anywhere}
+.project-stats{display:flex;flex-wrap:wrap;gap:8px}
+.project-stats span{font-size:10px;color:#9aacc3;background:#15243a;border-radius:99px;padding:6px 9px}
+.project-item-footer{padding-top:10px;border-top:1px solid #24344a}
+.project-item-footer a{font-size:11px;color:#72dec2;text-decoration:none;overflow-wrap:anywhere}
+.project-layout .provider-form-panel{position:sticky;top:16px}
+.project-layout .field textarea{width:100%;border:1px solid #33445d;background:#0b1422;color:#f2f6ff;border-radius:14px;padding:12px 13px;font:inherit;font-size:13px;resize:vertical;outline:none}
+.project-layout .field textarea:focus{border-color:#4ad7b3;box-shadow:0 0 0 3px #4ad7b322}
+@media(max-width:760px){.project-layout{grid-template-columns:1fr}.project-layout .provider-form-panel{position:static}}

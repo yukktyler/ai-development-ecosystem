@@ -1015,7 +1015,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     const csv = [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
     return new Response("\uFEFF" + csv, { status: 200, headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": "attachment; filename=\\\"execution-details-" + String(job.id).slice(0, 8) + ".csv\\\"",
+      "Content-Disposition": "attachment; filename=\"execution-details-" + String(job.id).slice(0, 8) + ".csv\"",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff"
     }});

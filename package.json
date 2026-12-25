@@ -18,7 +18,8 @@
     "test:ai-execution-safety": "node scripts/check-ai-execution-safety.mjs",
     "test:model-router": "node scripts/check-model-router.mjs",
     "test:assistant-planner": "node scripts/check-assistant-planner.mjs",
-    "test:assistant-orchestrator": "node scripts/test-assistant-orchestrator.mjs && node scripts/check-assistant-orchestrator.mjs"
+    "test:assistant-orchestrator": "node scripts/test-assistant-orchestrator.mjs && node scripts/check-assistant-orchestrator.mjs",
+    "test:assistant-execution-engine": "node scripts/test-assistant-execution-engine.mjs && node scripts/check-assistant-execution-engine.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

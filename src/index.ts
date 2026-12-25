@@ -774,11 +774,16 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     ).bind(user.organization_id, job.project_id, job.workflow_run_id)
       .first<{ status: string }>();
     const provider = await env.DB.prepare(
-      `SELECT COUNT(*) AS connected FROM provider_credentials
-       WHERE organization_id = ? AND status IN ('stored','verified')`
+      `SELECT COUNT(*) AS connected
+       FROM provider_credentials c
+       JOIN providers p ON p.id = c.provider_id
+       WHERE c.organization_id = ? AND c.status = 'verified' AND p.status = 'available'`
     ).bind(user.organization_id).first<{ connected: number }>();
     const models = await env.DB.prepare(
-      "SELECT COUNT(*) AS enabled FROM provider_models WHERE enabled = 1"
+      `SELECT COUNT(*) AS enabled
+       FROM provider_models m
+       JOIN providers p ON p.id = m.provider_id
+       WHERE m.enabled = 1 AND p.status = 'available'`
     ).first<{ enabled: number }>();
     const active = await env.DB.prepare(
       "SELECT COUNT(*) AS total FROM execution_jobs WHERE organization_id = ? AND status IN ('queued','running')"
@@ -789,10 +794,12 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       monthlyRemainingUsd: number; maxConcurrentRuns: number;
     };
     const checks = [
+      { key: "job_state", passed: job.status === "queued", detail: job.status === "queued" ? "Execution job is queued and available for review." : "Execution job is not in the queued state." },
+      { key: "workflow_state", passed: job.workflow_status === "queued", detail: job.workflow_status === "queued" ? "Workflow is queued and ready for orchestration review." : "Workflow is not in the queued state." },
       { key: "approval", passed: approval?.status === "approved", detail: approval?.status === "approved" ? "Owner approval recorded." : "A current workflow approval is required." },
       { key: "policy", passed: policy.allowAiExecution, detail: policy.allowAiExecution ? "AI execution policy is enabled." : "AI execution is disabled in organization policy." },
-      { key: "provider", passed: (provider?.connected || 0) > 0, detail: (provider?.connected || 0) > 0 ? "At least one provider credential is stored." : "No provider credential is connected." },
-      { key: "models", passed: (models?.enabled || 0) > 0, detail: (models?.enabled || 0) > 0 ? "Enabled model catalog entries are available." : "No enabled model is available." },
+      { key: "provider", passed: (provider?.connected || 0) > 0, detail: (provider?.connected || 0) > 0 ? "At least one verified credential belongs to an available provider." : "No verified credential for an available provider was found." },
+      { key: "models", passed: (models?.enabled || 0) > 0, detail: (models?.enabled || 0) > 0 ? "Enabled models from available providers are listed." : "No enabled model from an available provider is listed." },
       { key: "daily_budget", passed: policy.dailyBudgetUsd > 0 && policy.dailyRemainingUsd > 0, detail: policy.dailyRemainingUsd > 0 ? "Daily budget has remaining capacity." : "Daily budget is zero or exhausted." },
       { key: "monthly_budget", passed: policy.monthlyBudgetUsd > 0 && policy.monthlyRemainingUsd > 0, detail: policy.monthlyRemainingUsd > 0 ? "Monthly budget has remaining capacity." : "Monthly budget is zero or exhausted." },
       { key: "concurrency", passed: (active?.total || 0) <= policy.maxConcurrentRuns, detail: (active?.total || 0) <= policy.maxConcurrentRuns ? "Concurrency policy has capacity." : "Maximum concurrent execution limit has been reached." },

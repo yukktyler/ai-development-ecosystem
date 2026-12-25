@@ -31,6 +31,11 @@ function finishLocale() {
 }
 
 for (const line of lines) {
+  const empty = line.match(/^    ([a-z]{2}): \{\},?$/);
+  if (empty) {
+    dictionaries.set(empty[1], new Set());
+    continue;
+  }
   const start = line.match(/^    ([a-z]{2}): \{$/);
   if (start) {
     finishLocale();

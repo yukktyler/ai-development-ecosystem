@@ -312,6 +312,10 @@
       "Saving your request…": "កំពុងរក្សាទុកសំណើរបស់អ្នក…",
       "Your request has been saved. AI execution is currently disabled by the workspace safety policy. No model was called and no usage was charged. Real AI work will begin only after an explicitly approved free-only execution route is configured.": "សំណើរបស់អ្នកត្រូវបានរក្សាទុក។ ការប្រតិបត្តិ AI បច្ចុប្បន្នត្រូវបានបិទដោយគោលការណ៍សុវត្ថិភាព Workspace។ មិនមាន Model ត្រូវបានហៅ និងមិនមានការគិតថ្លៃទេ។ ការងារ AI ពិតប្រាកដនឹងចាប់ផ្តើមបាន លុះត្រាតែមានការកំណត់ផ្លូវប្រតិបត្តិឥតគិតថ្លៃដែលបានអនុម័តច្បាស់លាស់។",
       "Request saved. AI execution remains paused; no model was called.": "សំណើត្រូវបានរក្សាទុក។ ការប្រតិបត្តិ AI នៅតែផ្អាក ហើយមិនមាន Model ត្រូវបានហៅទេ。",
+      "Specialist workflow": "លំហូរការងារ Specialist",
+      "Deliverable:": "លទ្ធផលដែលត្រូវផ្តល់៖",
+      "Depends on:": "អាស្រ័យលើ៖",
+      "This is the saved execution plan, not completed AI work.": "នេះជាផែនការដែលបានរក្សាទុក មិនមែនជាការងារ AI ដែលបានបញ្ចប់ទេ។",
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -615,6 +619,10 @@
       "Request saved. AI execution remains paused; no model was called.": "请求已保存。AI 执行仍处于暂停状态，未调用任何模型。",
       "Your request has been saved. AI execution is currently disabled by the workspace safety policy. No model was called and no usage was charged. Real AI work will begin only after an explicitly approved free-only execution route is configured.": "您的请求已保存。根据工作区安全策略，AI 执行目前处于禁用状态。未调用任何模型，也未产生任何用量费用。只有在明确批准并配置仅免费的执行路径后，才会开始真正的 AI 工作。",
       "No conversations yet.": "暂无对话。",
+      "Specialist workflow": "专家工作流程",
+      "Deliverable:": "交付成果：",
+      "Depends on:": "依赖于：",
+      "This is the saved execution plan, not completed AI work.": "这是已保存的执行计划，并非已完成的 AI 工作。",
     }
   };
   const supported = new Set(["en","km","zh"]);

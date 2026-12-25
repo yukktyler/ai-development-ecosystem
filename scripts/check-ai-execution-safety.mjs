@@ -16,7 +16,7 @@ for (const required of [
   if (!source.includes(required)) throw new Error("Missing AI safety gate: " + required);
 }
 
-if (/\u0E00-\u0E7F/u.test(source + migration)) {
+if (/[\u0E00-\u0E7F]/u.test(source + migration)) {
   throw new Error("Thai script is prohibited.");
 }
 if (/fetch\s*\(|\.run\s*\(|\.execute\s*\(/.test(source)) {

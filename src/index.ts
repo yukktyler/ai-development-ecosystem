@@ -1331,8 +1331,13 @@ async function handleUsagePolicy(request: Request, env: Env): Promise<Response> 
     return json({ error: "One or more AI policy values are invalid." }, 400);
   }
   if (dailyBudgetUsd > monthlyBudgetUsd) return json({ error: "Daily budget cannot exceed monthly budget." }, 400);
-  if (allowPaidModels && (!allowAiExecution || monthlyBudgetUsd <= 0 || dailyBudgetUsd <= 0)) {
-    return json({ error: "Paid models require AI execution enabled and non-zero daily and monthly budgets." }, 400);
+  // The global execution switch remains hard-locked until the owner has
+  // explicitly approved free-only inference and the runtime quota guard ships.
+  // Budget configuration is still editable, but policy flags cannot bypass the gate.
+  if (allowAiExecution || allowPaidModels) {
+    return json({
+      error: "AI execution is globally paused. Free-only execution requires explicit owner approval; paid models are not available."
+    }, 423);
   }
 
   await env.DB.prepare(

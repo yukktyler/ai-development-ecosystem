@@ -1607,7 +1607,8 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
       return json({
         status: "ok",
         service: "ai-development-ecosystem-api",
-        database: "connected"
+        database: "connected",
+        releaseId: "analytics-release-20261225-1514"
       });
     } catch {
       return json({

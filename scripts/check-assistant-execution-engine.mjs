@@ -8,7 +8,9 @@ for (const token of [
   "RUNTIME_QUOTA_GUARD_NOT_READY", "PAID_FALLBACK_MUST_REMAIN_DISABLED",
   "@cf/zai-org/glm-4.7-flash", "@cf/google/gemma-4-26b-a4b-it",
   "export function claimNextAssistantTask", "export function completeAssistantTask",
-  "export function aggregateAssistantExecution",\n  "export function buildAssistantTaskContext",\n  "untrusted reference data"
+  "export function aggregateAssistantExecution",
+  "export function buildAssistantTaskContext",
+  "untrusted reference data"
 ]) if (!engine.includes(token)) throw new Error("Execution engine contract missing: " + token);
 if (!handler.includes("evaluateAssistantExecutionGate") ||
     !handler.includes("ownerApprovedFreeOnly: false") ||

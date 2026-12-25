@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 const source = readFileSync("public/i18n.js", "utf8");
 const html = readFileSync("public/index.html", "utf8");
@@ -106,11 +107,9 @@ for (const code of supported.filter(code => code !== "en")) {
   console.log("✓ " + code + ": " + dictionaries.get(code).size + " unique translations; " + allUiStrings.length + " static HTML/app strings covered");
 }
 // Enforce the project-wide prohibition, not only the currently rendered UI.
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
 const trackedTextExtensions = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", ".css", ".sql", ".json", ".md", ".txt", ".yml", ".yaml", ".toml", ".sh", ".xml", ".svg", ".webmanifest"]);
 const trackedFiles = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
-const thaiScriptPattern = /[\\u0E00-\\u0E7F]/u;
+const thaiScriptPattern = /[\u0E00-\u0E7F]/u;
 const thaiFiles = trackedFiles.filter(path => {
   const extension = path.slice(path.lastIndexOf(".")).toLowerCase();
   if (!trackedTextExtensions.has(extension) || !existsSync(path)) return false;

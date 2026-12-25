@@ -6,35 +6,76 @@
     <meta name="theme-color" content="#0b1020" />
     <meta name="description" content="AI Development Ecosystem — autonomous multi-agent software engineering." />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/styles.css" />
     <title>AI Development Ecosystem</title>
-    <style>
-      :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#080d18;color:#edf3ff}
-      *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#14233c 0%,#080d18 58%);padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom)}
-      main{max-width:960px;margin:0 auto;padding:64px 0}.eyebrow{color:#71d9bd;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
-      h1{font-size:clamp(36px,7vw,64px);line-height:1.04;letter-spacing:-.045em;margin:18px 0}
-      p{color:#a9b8cf;line-height:1.7;max-width:680px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:34px}
-      article{border:1px solid #26344b;background:#111a2a;border-radius:20px;padding:20px}article h2{font-size:16px;margin:0 0 8px}article p{font-size:13px;margin:0}
-      .status{display:inline-flex;align-items:center;gap:8px;border:1px solid #285c50;background:#10352e;color:#9bf0d5;padding:8px 12px;border-radius:999px;font-size:12px}
-      .dot{width:7px;height:7px;border-radius:50%;background:#45d6a7}.foot{font-size:12px;margin-top:42px;color:#71829b}
-    </style>
+    <script src="/app.js" defer></script>
   </head>
   <body>
     <main>
-      <div class="eyebrow">Autonomous software engineering platform</div>
-      <h1>AI Development<br/>Ecosystem</h1>
-      <p>A secure, multi-agent workspace for planning, building, testing, and deploying software projects. The foundation is being initialized.</p>
-      <div class="status"><span class="dot"></span><span id="status">Checking system health…</span></div>
-      <section class="grid" aria-label="Platform foundation">
-        <article><h2>AI Control Center</h2><p>One place to manage providers, agents, projects, and execution policies.</p></article>
-        <article><h2>Autonomous Workflows</h2><p>Coordinated tasks with checkpoints, retries, and traceable results.</p></article>
-        <article><h2>Secure by design</h2><p>Isolated execution, least-privilege permissions, and auditable actions.</p></article>
+      <header class="topbar">
+        <div class="brand"><div class="brand-mark">AI</div><span>Development Ecosystem</span></div>
+        <div class="status"><span class="dot"></span><span id="system-status">Secure workspace</span></div>
+      </header>
+
+      <section>
+        <div class="eyebrow">Autonomous software engineering platform</div>
+        <h1>Build with an<br/>AI team.</h1>
+        <p>A secure workspace for planning, building, testing, and deploying software with coordinated AI agents. Your projects, credentials, and approvals stay under your control.</p>
       </section>
-      <div class="foot">Foundation release 0.1.0 · More modules will be enabled after implementation and verification.</div>
+
+      <section id="login-panel" class="panel hidden" aria-labelledby="login-title">
+        <div class="eyebrow">Owner access</div>
+        <h2 id="login-title">Sign in to your workspace</h2>
+        <p>Use your Owner username and password.</p>
+        <form id="login-form">
+          <div class="field"><label for="login-username">Username</label><input id="login-username" name="username" autocomplete="username" minlength="3" maxlength="32" required /></div>
+          <div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" required /></div>
+          <div class="actions"><button type="submit">Sign in</button></div>
+          <div id="auth-message" class="message" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section id="setup-panel" class="panel hidden" aria-labelledby="setup-title">
+        <div class="eyebrow">First-time setup</div>
+        <h2 id="setup-title">Create the first Owner</h2>
+        <p id="setup-note">Owner bootstrap can only be completed once, using the private Worker secret.</p>
+        <form id="setup-form">
+          <div class="field"><label for="bootstrap-key">Private bootstrap key</label><input id="bootstrap-key" type="password" autocomplete="off" required /></div>
+          <div class="auth-grid">
+            <div class="field"><label for="setup-username">Owner username</label><input id="setup-username" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" required /></div>
+            <div class="field"><label for="setup-display">Display name</label><input id="setup-display" maxlength="80" autocomplete="name" /></div>
+          </div>
+          <div class="field"><label for="setup-password">Strong password (12–128 characters)</label><input id="setup-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required /></div>
+          <div class="field"><label for="setup-organization">Workspace name</label><input id="setup-organization" maxlength="100" value="My Workspace" required /></div>
+          <div class="actions"><button type="submit">Create Owner workspace</button></div>
+          <div id="setup-message" class="message" role="status" aria-live="polite"></div>
+          <p class="hint">The bootstrap key is never stored in the browser after submission. This setup closes automatically after the first Owner is created.</p>
+        </form>
+      </section>
+
+      <section id="dashboard" class="hidden">
+        <div class="panel">
+          <div class="eyebrow">Owner control center</div>
+          <h2 id="welcome">Welcome</h2>
+          <p id="user-handle"></p>
+          <div class="actions"><button id="logout" class="secondary" type="button">Sign out</button></div>
+        </div>
+        <div class="grid" aria-label="Workspace modules">
+          <article><h3>AI Provider Center</h3><p>Connect and configure approved AI providers. Free-first defaults; paid APIs remain disabled.</p></article>
+          <article><h3>Projects & Code</h3><p>Organize repositories, tasks, generated artifacts, and development environments.</p></article>
+          <article><h3>Agent Departments</h3><p>Coordinate research, architecture, coding, QA, security, and deployment agents.</p></article>
+          <article><h3>Autonomous Workflows</h3><p>Run checkpointed workflows with retries, approvals, and execution history.</p></article>
+          <article><h3>Security & Access</h3><p>Manage roles, sessions, audit history, and production approval gates.</p></article>
+          <article><h3>Usage & Budget</h3><p>Track provider usage and keep the workspace within the free budget policy.</p></article>
+        </div>
+      </section>
+
+      <section id="foundation" class="grid" aria-label="Platform foundation">
+        <article><h3>AI Control Center</h3><p>One place to manage providers, agents, projects, and execution policies.</p></article>
+        <article><h3>Autonomous Workflows</h3><p>Coordinated tasks with checkpoints, retries, and traceable results.</p></article>
+        <article><h3>Secure by design</h3><p>Isolated execution, least-privilege permissions, and auditable actions.</p></article>
+      </section>
+      <div class="foot">Foundation release 0.2.0 · Authentication is being prepared for deployment.</div>
     </main>
-    <script>
-      fetch("/api/health").then(r=>r.json()).then(d=>{
-        document.getElementById("status").textContent = d.status === "ok" ? "API and database connected" : "System health check needs attention";
-      }).catch(()=>{document.getElementById("status").textContent="API health check unavailable";});
-    </script>
   </body>
 </html>

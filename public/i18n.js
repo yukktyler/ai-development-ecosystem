@@ -211,6 +211,9 @@
       "Execution queued in dry-run mode. No provider was called.": "បានដាក់ការងារចូលជួរក្នុងរបៀប Dry-run។ មិនបានហៅ Provider ទេ។",
       "Execution job cancelled.": "បានបោះបង់ការងារប្រតិបត្តិ។",
       "Cancel this queued execution job?": "តើអ្នកចង់បោះបង់ការងារដែលកំពុងរង់ចាំនេះឬ?",
+      "Check readiness": "ពិនិត្យភាពត្រៀមរួចរាល់",
+      "Owner-only preflight checks approval, provider connection, model catalog, budget and concurrency. Live execution remains disabled.": "ការត្រួតពិនិត្យជាមុនសម្រាប់ Owner ប៉ុណ្ណោះ៖ ពិនិត្យការអនុម័ត ការភ្ជាប់ Provider បញ្ជី Model ថវិកា និងការដំណើរការស្របគ្នា។ Live Execution នៅតែបិទ។",
+      "Preflight is informational only. Live execution remains disabled; no provider was called.": "ការត្រួតពិនិត្យនេះផ្តល់ព័ត៌មានប៉ុណ្ណោះ។ Live Execution នៅតែបិទ ហើយមិនបានហៅ Provider ទេ។",
       "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "មានតែ Owner ប៉ុណ្ណោះដែលអាចដាក់ការងារចូលជួរ ឬដំណើរការ Dry-run។ មិនមានការហៅ AI Provider ទេ។"
     },
     zh: {
@@ -414,6 +417,9 @@
       "Execution queued in dry-run mode. No provider was called.": "任务已加入试运行队列。未调用服务提供商。",
       "Execution job cancelled.": "执行任务已取消。",
       "Cancel this queued execution job?": "确定取消此排队中的执行任务吗？",
+      "Check readiness": "检查执行准备情况",
+      "Owner-only preflight checks approval, provider connection, model catalog, budget and concurrency. Live execution remains disabled.": "仅限所有者进行预检：检查审批、服务提供商连接、模型目录、预算和并发限制。实时执行仍处于关闭状态。",
+      "Preflight is informational only. Live execution remains disabled; no provider was called.": "预检仅提供信息。实时执行仍处于关闭状态，未调用任何服务提供商。",
       "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "只有所有者可以将任务加入队列或运行试预览。不会调用 AI 服务提供商。"
     }
   };

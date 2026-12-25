@@ -1020,6 +1020,40 @@ function renderExecutionQueue(executions) {
       ? "Dry-run completed. No AI provider was called and no usage was charged."
       : "Dry-run preview only. Tasks are not actually executed.";
     footer.append(detail);
+    if (activeUser?.role === "owner") {
+      const preflightButton = document.createElement("button");
+      preflightButton.type = "button";
+      preflightButton.className = "secondary small-button";
+      preflightButton.textContent = "Check readiness";
+      preflightButton.addEventListener("click", async () => {
+        preflightButton.disabled = true;
+        try {
+          const result = await api("/api/executions/" + encodeURIComponent(execution.id) + "/preflight");
+          let report = card.querySelector(".execution-preflight");
+          if (!report) {
+            report = document.createElement("div");
+            report.className = "execution-preflight";
+            card.append(report);
+          }
+          report.replaceChildren();
+          const summary = document.createElement("p");
+          summary.className = "hint";
+          summary.textContent = result.summary;
+          report.append(summary);
+          for (const check of result.checks || []) {
+            const line = document.createElement("p");
+            line.className = "hint";
+            line.textContent = (check.passed ? "✓ " : "• ") + check.detail;
+            report.append(line);
+          }
+        } catch (error) {
+          showMessage($("workflows-message"), error.message);
+        } finally {
+          preflightButton.disabled = false;
+        }
+      });
+      footer.append(preflightButton);
+    }
     if (execution.status === "queued" && activeUser?.role === "owner") {
       const run = document.createElement("button");
       run.type = "button";

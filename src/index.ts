@@ -753,6 +753,60 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     return json({ executions: result.results || [] });
   }
 
+  const preflightMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/preflight$/i);
+  if (preflightMatch && request.method === "GET") {
+    if (user.role !== "owner") return json({ error: "Owner permission required to inspect execution readiness." }, 403);
+    const job = await env.DB.prepare(
+      `SELECT j.id, j.status, j.workflow_run_id, w.status AS workflow_status, p.id AS project_id
+       FROM execution_jobs j
+       JOIN workflow_runs w ON w.id = j.workflow_run_id
+       JOIN projects p ON p.id = j.project_id
+       WHERE j.id = ? AND j.organization_id = ? AND p.organization_id = ?`
+    ).bind(preflightMatch[1], user.organization_id, user.organization_id)
+      .first<{ id: string; status: string; workflow_run_id: string; workflow_status: string; project_id: string }>();
+    if (!job) return json({ error: "Execution job not found." }, 404);
+
+    const approval = await env.DB.prepare(
+      `SELECT status FROM approvals
+       WHERE organization_id = ? AND project_id = ? AND action_type = 'workflow_run'
+         AND json_extract(action_payload, '$.workflowRunId') = ?
+       ORDER BY created_at DESC LIMIT 1`
+    ).bind(user.organization_id, job.project_id, job.workflow_run_id)
+      .first<{ status: string }>();
+    const provider = await env.DB.prepare(
+      `SELECT COUNT(*) AS connected FROM provider_credentials
+       WHERE organization_id = ? AND status IN ('stored','verified')`
+    ).bind(user.organization_id).first<{ connected: number }>();
+    const models = await env.DB.prepare(
+      "SELECT COUNT(*) AS enabled FROM provider_models WHERE enabled = 1"
+    ).first<{ enabled: number }>();
+    const active = await env.DB.prepare(
+      "SELECT COUNT(*) AS total FROM execution_jobs WHERE organization_id = ? AND status IN ('queued','running')"
+    ).bind(user.organization_id).first<{ total: number }>();
+    const policy = await loadAiPolicy(env, user.organization_id) as {
+      allowAiExecution: boolean; allowPaidModels: boolean; requireApproval: boolean;
+      dailyBudgetUsd: number; monthlyBudgetUsd: number; dailyRemainingUsd: number;
+      monthlyRemainingUsd: number; maxConcurrentRuns: number;
+    };
+    const checks = [
+      { key: "approval", passed: approval?.status === "approved", detail: approval?.status === "approved" ? "Owner approval recorded." : "A current workflow approval is required." },
+      { key: "policy", passed: policy.allowAiExecution, detail: policy.allowAiExecution ? "AI execution policy is enabled." : "AI execution is disabled in organization policy." },
+      { key: "provider", passed: (provider?.connected || 0) > 0, detail: (provider?.connected || 0) > 0 ? "At least one provider credential is stored." : "No provider credential is connected." },
+      { key: "models", passed: (models?.enabled || 0) > 0, detail: (models?.enabled || 0) > 0 ? "Enabled model catalog entries are available." : "No enabled model is available." },
+      { key: "daily_budget", passed: policy.dailyBudgetUsd > 0 && policy.dailyRemainingUsd > 0, detail: policy.dailyRemainingUsd > 0 ? "Daily budget has remaining capacity." : "Daily budget is zero or exhausted." },
+      { key: "monthly_budget", passed: policy.monthlyBudgetUsd > 0 && policy.monthlyRemainingUsd > 0, detail: policy.monthlyRemainingUsd > 0 ? "Monthly budget has remaining capacity." : "Monthly budget is zero or exhausted." },
+      { key: "concurrency", passed: (active?.total || 0) <= policy.maxConcurrentRuns, detail: (active?.total || 0) <= policy.maxConcurrentRuns ? "Concurrency policy has capacity." : "Maximum concurrent execution limit has been reached." },
+      { key: "adapter", passed: false, detail: "Live provider adapters and the isolated task executor are not enabled yet." }
+    ];
+    return json({
+      success: true, executionId: job.id, jobStatus: job.status,
+      readyForLiveExecution: false,
+      liveExecutionEnabled: false,
+      checks,
+      summary: "Preflight is informational only. Live execution remains disabled; no provider was called."
+    });
+  }
+
   const dryRunMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/dry-run$/i);
   if (dryRunMatch && request.method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);

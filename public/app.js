@@ -623,11 +623,18 @@ async function loadUsagePolicy() {
   $("monthly-remaining").textContent = "Remaining: " + money(policy.monthlyRemainingUsd);
   $("daily-remaining").textContent = "Remaining: " + money(policy.dailyRemainingUsd);
   const isOwner = activeUser?.role === "owner";
-  for (const id of ["allow-ai-execution","allow-paid-models","require-approval","monthly-budget","daily-budget","max-concurrent-runs","max-tokens-per-request"]) {
+  // These two switches are intentionally locked at the UI as well as the API.
+  // The global execution gate remains hard-disabled; paid models are never available.
+  $("allow-ai-execution").checked = false;
+  $("allow-ai-execution").disabled = true;
+  $("allow-paid-models").checked = false;
+  $("allow-paid-models").disabled = true;
+  for (const id of ["require-approval","monthly-budget","daily-budget","max-concurrent-runs","max-tokens-per-request"]) {
     $(id).disabled = !isOwner;
   }
   $("save-usage-policy").disabled = !isOwner;
-  if (!isOwner) showMessage($("usage-message"), "Read-only: only the Owner can change AI execution and budget policy.");
+  if (!isOwner) showMessage($("usage-message"), "Read-only: only the Owner can change approval and budget policy.");
+  else showMessage($("usage-message"), "AI execution is globally locked. Free-only inference is not ready; paid models and paid fallback are permanently disabled.");
 }
 
 $("open-usage").addEventListener("click", async () => {

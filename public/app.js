@@ -1224,6 +1224,34 @@ function renderExecutionQueue(executions, monitoring) {
         try {
           const result = await api("/api/executions/" + encodeURIComponent(execution.id) + "/logs");
           logPanel.replaceChildren();
+          const exportDetails = document.createElement("button");
+          exportDetails.type = "button";
+          exportDetails.className = "secondary small-button";
+          exportDetails.textContent = "Export execution details (CSV)";
+          exportDetails.addEventListener("click", async () => {
+            exportDetails.disabled = true;
+            try {
+              const response = await fetch("/api/executions/" + encodeURIComponent(execution.id) + "/export", { credentials: "same-origin" });
+              if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.error || "Execution detail export failed");
+              }
+              const blob = await response.blob();
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "execution-details-" + String(execution.id).slice(0, 8) + ".csv";
+              document.body.append(link);
+              link.click();
+              link.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (error) {
+              showMessage($("workflows-message"), error.message);
+            } finally {
+              exportDetails.disabled = false;
+            }
+          });
+          logPanel.append(exportDetails);
           const attempts = Array.isArray(result.attempts) ? result.attempts : [];
           if (attempts.length) {
             const attemptsSection = document.createElement("section");

@@ -61,6 +61,7 @@ jobs:
             test "$endpoint_status" = "401"
           done
       - name: Verify deployed release and protected endpoints
+        if: github.event_name == 'push'
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
         run: |

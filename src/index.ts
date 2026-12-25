@@ -1559,4 +1559,6 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
     await recoverExpiredExecutions(env);
   }
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env> & {
+  scheduled(controller: { scheduledTime: number; cron: string }, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }): Promise<void>;
+};

@@ -198,7 +198,20 @@
       "Select interface language": "ជ្រើសរើសភាសារបស់ចំណុចប្រទាក់",
       "Describe this agent's responsibilities and boundaries.": "ពិពណ៌នាអំពីការទទួលខុសត្រូវ និងដែនកំណត់របស់ Agent នេះ។",
       "e.g. Website release checklist": "ឧ. បញ្ជីត្រួតពិនិត្យការចេញផ្សាយគេហទំព័រ",
-      "Platform foundation": "មូលដ្ឋានគ្រឹះរបស់វេទិកា"
+      "Platform foundation": "មូលដ្ឋានគ្រឹះរបស់វេទិកា",
+      "Execution queue": "ជួរការងារប្រតិបត្តិ",
+      "0 jobs": "0 ការងារ",
+      "Dry-run preview only: tasks are not actually executed and no provider is called.": "នេះគ្រាន់តែជាការមើលជាមុនបែប Dry-run ប៉ុណ្ណោះ៖ មិនមានការអនុវត្ត Tasks ពិតប្រាកដ និងមិនហៅ Provider ទេ។",
+      "No execution jobs yet.": "មិនទាន់មានការងារប្រតិបត្តិទេ។",
+      "Queue dry-run": "ដាក់ចូលជួរ Dry-run",
+      "Run dry-run": "ដំណើរការ Dry-run",
+      "Cancel job": "បោះបង់ការងារ",
+      "Dry-run completed. No AI provider was called and no usage was charged.": "បានបញ្ចប់ Dry-run។ មិនបានហៅ AI Provider និងមិនមានការគិតថ្លៃប្រើប្រាស់ទេ។",
+      "Dry-run preview only. Tasks are not actually executed.": "នេះគ្រាន់តែជាការមើលជាមុនបែប Dry-run ប៉ុណ្ណោះ។ មិនមានការអនុវត្ត Tasks ពិតប្រាកដទេ។",
+      "Execution queued in dry-run mode. No provider was called.": "បានដាក់ការងារចូលជួរក្នុងរបៀប Dry-run។ មិនបានហៅ Provider ទេ។",
+      "Execution job cancelled.": "បានបោះបង់ការងារប្រតិបត្តិ។",
+      "Cancel this queued execution job?": "តើអ្នកចង់បោះបង់ការងារដែលកំពុងរង់ចាំនេះឬ?",
+      "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "មានតែ Owner ប៉ុណ្ណោះដែលអាចដាក់ការងារចូលជួរ ឬដំណើរការ Dry-run។ មិនមានការហៅ AI Provider ទេ។"
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -388,7 +401,20 @@
       "Select interface language": "选择界面语言",
       "Describe this agent's responsibilities and boundaries.": "描述此代理的职责和边界。",
       "e.g. Website release checklist": "例如：网站发布检查清单",
-      "Platform foundation": "平台基础"
+      "Platform foundation": "平台基础",
+      "Execution queue": "执行队列",
+      "0 jobs": "0 个任务",
+      "Dry-run preview only: tasks are not actually executed and no provider is called.": "仅为试运行预览：不会实际执行任务，也不会调用任何服务提供商。",
+      "No execution jobs yet.": "暂无执行任务。",
+      "Queue dry-run": "加入试运行队列",
+      "Run dry-run": "运行试预览",
+      "Cancel job": "取消任务",
+      "Dry-run completed. No AI provider was called and no usage was charged.": "试运行预览已完成。未调用 AI 服务提供商，也未产生用量费用。",
+      "Dry-run preview only. Tasks are not actually executed.": "仅为试运行预览，不会实际执行任务。",
+      "Execution queued in dry-run mode. No provider was called.": "任务已加入试运行队列。未调用服务提供商。",
+      "Execution job cancelled.": "执行任务已取消。",
+      "Cancel this queued execution job?": "确定取消此排队中的执行任务吗？",
+      "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "只有所有者可以将任务加入队列或运行试预览。不会调用 AI 服务提供商。"
     }
   };
   const supported = new Set(["en","km","zh"]);

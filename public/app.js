@@ -937,6 +937,26 @@ function renderWorkflows(workflows) {
       }
     });
     footer.append(view);
+    if (workflow.status === "approved" && activeUser?.role === "owner") {
+      const queue = document.createElement("button");
+      queue.type = "button";
+      queue.className = "small-button";
+      queue.textContent = "Queue dry-run";
+      queue.addEventListener("click", async () => {
+        queue.disabled = true;
+        try {
+          await api("/api/workflows/" + encodeURIComponent(workflow.id) + "/enqueue", {
+            method: "POST", body: JSON.stringify({ mode: "dry_run" })
+          });
+          showMessage($("workflows-message"), "Execution queued in dry-run mode. No provider was called.");
+          await loadWorkflows();
+        } catch (error) {
+          showMessage($("workflows-message"), error.message);
+          queue.disabled = false;
+        }
+      });
+      footer.append(queue);
+    }
     if (workflow.status === "pending_approval" && ["owner", "admin"].includes(activeUser?.role)) {
       for (const decision of ["approved", "rejected"]) {
         const button = document.createElement("button");
@@ -965,13 +985,89 @@ function renderWorkflows(workflows) {
   }
 }
 
+function renderExecutionQueue(executions) {
+  const list = $("execution-list");
+  list.replaceChildren();
+  $("execution-count").textContent = executions.length + (executions.length === 1 ? " job" : " jobs");
+  if (!executions.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No execution jobs yet.";
+    list.append(empty);
+    return;
+  }
+  for (const execution of executions) {
+    const card = document.createElement("article");
+    card.className = "workflow-item";
+    const heading = document.createElement("div");
+    heading.className = "workflow-item-heading";
+    const identity = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = execution.workflow_name || "Workflow";
+    const meta = document.createElement("span");
+    meta.className = "provider-meta";
+    meta.textContent = (execution.project_name || "Project") + " · " + execution.execution_mode;
+    identity.append(title, meta);
+    const status = document.createElement("span");
+    status.className = "workflow-status status-" + execution.status;
+    status.textContent = String(execution.status).replaceAll("_", " ");
+    heading.append(identity, status);
+    const footer = document.createElement("div");
+    footer.className = "workflow-item-footer";
+    const detail = document.createElement("span");
+    detail.className = "hint";
+    detail.textContent = execution.status === "completed"
+      ? "Dry-run completed. No AI provider was called and no usage was charged."
+      : "Dry-run preview only. Tasks are not actually executed.";
+    footer.append(detail);
+    if (execution.status === "queued" && activeUser?.role === "owner") {
+      const run = document.createElement("button");
+      run.type = "button";
+      run.className = "small-button";
+      run.textContent = "Run dry-run";
+      run.addEventListener("click", async () => {
+        run.disabled = true;
+        try {
+          await api("/api/executions/" + encodeURIComponent(execution.id) + "/dry-run", { method: "POST" });
+          showMessage($("workflows-message"), "Dry-run completed. No AI provider was called and no usage was charged.");
+          await loadWorkflows();
+        } catch (error) {
+          showMessage($("workflows-message"), error.message);
+          run.disabled = false;
+        }
+      });
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "secondary small-button";
+      cancel.textContent = "Cancel job";
+      cancel.addEventListener("click", async () => {
+        if (!window.confirm("Cancel this queued execution job?")) return;
+        cancel.disabled = true;
+        try {
+          await api("/api/executions/" + encodeURIComponent(execution.id) + "/cancel", { method: "POST" });
+          showMessage($("workflows-message"), "Execution job cancelled.");
+          await loadWorkflows();
+        } catch (error) {
+          showMessage($("workflows-message"), error.message);
+          cancel.disabled = false;
+        }
+      });
+      footer.append(run, cancel);
+    }
+    card.append(heading, footer);
+    list.append(card);
+  }
+}
+
 async function loadWorkflows() {
-  const [workflowData, projectData, agentData] = await Promise.all([
+  const [workflowData, projectData, agentData, executionData] = await Promise.all([
     api("/api/workflows"),
     api("/api/projects"),
-    api("/api/agents")
+    api("/api/agents"),
+    api("/api/executions")
   ]);
   renderWorkflows(workflowData.workflows || []);
+  renderExecutionQueue(executionData.executions || []);
   const projects = projectData.projects || [];
   const projectSelect = $("workflow-project");
   const selectedProject = projectSelect.value;
@@ -1000,7 +1096,7 @@ $("open-workflows").addEventListener("click", async () => {
     await loadWorkflows();
     if (["owner", "admin", "developer"].includes(activeUser?.role)) {
       if (!$("workflow-step-editor").children.length) addWorkflowStepRow();
-      showMessage($("workflows-message"), "Plans are approval-gated. Approval does not start AI or execute tasks.");
+      showMessage($("workflows-message"), "Only the Owner can queue or run dry-run jobs. No AI provider is called.");
     }
   } catch (error) {
     showMessage($("workflows-message"), error.message);

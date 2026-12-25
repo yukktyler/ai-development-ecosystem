@@ -186,6 +186,11 @@
             <button id="workflows-back" class="secondary" type="button">Back</button>
           </div>
           <div id="workflows-message" class="message" role="status" aria-live="polite"></div>
+          <section aria-labelledby="execution-queue-title">
+            <div class="section-heading"><h3 id="execution-queue-title">Execution queue</h3><span id="execution-count" class="hint">0 jobs</span></div>
+            <p class="hint">Dry-run preview only: tasks are not actually executed and no provider is called.</p>
+            <div id="execution-list" class="workflow-list"></div>
+          </section>
           <div class="workflow-layout">
             <div>
               <div class="section-heading"><h3>Workflow plans</h3><span id="workflow-count" class="hint">0 workflows</span></div>

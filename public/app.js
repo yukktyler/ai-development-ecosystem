@@ -1269,6 +1269,57 @@ function renderExecutionQueue(executions, monitoring) {
             }
             logPanel.append(attemptsSection);
           }
+          const steps = Array.isArray(result.steps) ? result.steps : [];
+          const stepsSection = document.createElement("section");
+          stepsSection.className = "execution-step-history";
+          const stepsTitle = document.createElement("h4");
+          stepsTitle.textContent = "Workflow step details";
+          stepsSection.append(stepsTitle);
+          if (!steps.length) {
+            const emptySteps = document.createElement("p");
+            emptySteps.className = "hint";
+            emptySteps.textContent = "No workflow steps are attached to this execution.";
+            stepsSection.append(emptySteps);
+          }
+          for (const step of steps) {
+            const stepRow = document.createElement("article");
+            stepRow.className = "execution-log-event";
+            const stepHeading = document.createElement("div");
+            stepHeading.className = "execution-log-heading";
+            const stepName = document.createElement("strong");
+            stepName.textContent = String(step.step_name || step.task_title || "Workflow step");
+            const stepStatus = document.createElement("span");
+            stepStatus.className = "execution-log-level";
+            stepStatus.textContent = String(step.status || step.task_status || "unknown").replaceAll("_", " ");
+            stepHeading.append(stepName, stepStatus);
+            stepRow.append(stepHeading);
+            if (step.task_title) {
+              const taskTitle = document.createElement("p");
+              taskTitle.className = "hint";
+              taskTitle.textContent = "Task: " + String(step.task_title) + " · Task status: " + String(step.task_status || "unknown");
+              stepRow.append(taskTitle);
+            }
+            if (Number(step.attempt || 0) > 0) {
+              const attemptLabel = document.createElement("p");
+              attemptLabel.className = "hint";
+              attemptLabel.textContent = "Step attempts: " + Number(step.attempt);
+              stepRow.append(attemptLabel);
+            }
+            for (const [label, value] of [["Step result", step.result_json], ["Step error", step.error_json], ["Task output", step.task_output_json]]) {
+              if (!value) continue;
+              const details = document.createElement("details");
+              const summary = document.createElement("summary");
+              summary.textContent = label;
+              const content = document.createElement("pre");
+              try { content.textContent = JSON.stringify(JSON.parse(value), null, 2); }
+              catch (_) { content.textContent = String(value); }
+              details.append(summary, content);
+              stepRow.append(details);
+            }
+            stepsSection.append(stepRow);
+          }
+          logPanel.append(stepsSection);
+
           const events = Array.isArray(result.events) ? result.events : [];
           if (!events.length) {
             const empty = document.createElement("p");

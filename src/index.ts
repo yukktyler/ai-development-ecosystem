@@ -1,3 +1,5 @@
+import { buildAssistantTaskPlan, formatAssistantTaskPlan } from "./ai/task-planner";
+
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
@@ -1846,7 +1848,9 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
 
     const userMessageId = crypto.randomUUID();
     const assistantMessageId = crypto.randomUUID();
-    const reply = "Your request has been saved. AI execution is currently disabled by the workspace safety policy. No model was called and no usage was charged. Real AI work will begin only after an explicitly approved free-only execution route is configured.";
+    const planId = crypto.randomUUID();
+    const plan = buildAssistantTaskPlan(content);
+    const reply = formatAssistantTaskPlan(plan);
     await env.DB.batch([
       env.DB.prepare(
         "INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status) VALUES (?, ?, ?, 'user', ?, 'received')"
@@ -1854,6 +1858,9 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       env.DB.prepare(
         "INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status) VALUES (?, ?, ?, 'assistant', ?, 'blocked')"
       ).bind(assistantMessageId, currentConversationId, user.organization_id, reply),
+      env.DB.prepare(
+        "INSERT INTO assistant_task_plans (id, organization_id, conversation_id, user_message_id, assistant_message_id, plan_json) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(planId, user.organization_id, currentConversationId, userMessageId, assistantMessageId, JSON.stringify(plan)),
       env.DB.prepare(
         "UPDATE assistant_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ?"
       ).bind(currentConversationId, user.organization_id)
@@ -1863,9 +1870,10 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       success: true,
       conversationId: currentConversationId,
       aiExecutionEnabled: false,
+      plan,
       messages: [
         { id: userMessageId, role: "user", content, status: "received" },
-        { id: assistantMessageId, role: "assistant", content: reply, status: "blocked" }
+        { id: assistantMessageId, role: "assistant", content: reply, status: "blocked", plan }
       ]
     }, 201);
   }
@@ -1879,9 +1887,28 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     ).bind(messagePath[4], user.organization_id).first<{ id: string }>();
     if (!conversation) return json({ error: "Conversation not found." }, 404);
     const result = await env.DB.prepare(
-      "SELECT id, role, content, status, created_at FROM assistant_messages WHERE conversation_id = ? AND organization_id = ? ORDER BY created_at, rowid LIMIT 200"
-    ).bind(conversation.id, user.organization_id).all();
-    return json({ messages: result.results || [], aiExecutionEnabled: false });
+      `SELECT m.id, m.role, m.content, m.status, m.created_at, p.plan_json
+       FROM assistant_messages m
+       LEFT JOIN assistant_task_plans p
+         ON p.assistant_message_id = m.id AND p.organization_id = m.organization_id
+       WHERE m.conversation_id = ? AND m.organization_id = ?
+       ORDER BY m.created_at, m.rowid LIMIT 200`
+    ).bind(conversation.id, user.organization_id).all<{ id: string; role: string; content: string; status: string; created_at: string; plan_json: string | null }>();
+    const messages = (result.results || []).map(message => {
+      let plan: unknown = null;
+      if (message.plan_json) {
+        try { plan = JSON.parse(message.plan_json); } catch { plan = null; }
+      }
+      return {
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        status: message.status,
+        created_at: message.created_at,
+        ...(plan ? { plan } : {})
+      };
+    });
+    return json({ messages, aiExecutionEnabled: false });
   }
 
   return json({ error: "Not found" }, 404);

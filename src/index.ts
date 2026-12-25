@@ -1528,7 +1528,7 @@ async function recoverExpiredExecutions(env: Env): Promise<void> {
      WHERE status = 'running' AND lease_expires_at IS NOT NULL
        AND lease_expires_at <= CURRENT_TIMESTAMP
      ORDER BY lease_expires_at ASC LIMIT 100`
-  ).all<{ id: string; organization_id: string; workflow_run_id: string }>();
+  ).all<{ id: string; organization_id: string; workflow_run_id: string; attempt_count: number; max_attempts: number }>();
 
   for (const job of expired.results || []) {
     const canRetry = job.attempt_count < job.max_attempts;

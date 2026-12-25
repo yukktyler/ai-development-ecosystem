@@ -68,7 +68,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
     256
   );
   const actual = base64url(new Uint8Array(bits));
-  return actual === expectedText;
+  return constantTimeEqual(actual, expectedText);
 }
 
 function parseCookie(request: Request, name: string): string | null {
@@ -161,15 +161,19 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     const userId = crypto.randomUUID();
     const organizationId = crypto.randomUUID();
     const hash = await passwordHash(password);
-    await env.DB.prepare(
-      "INSERT INTO users (id, username, password_hash, display_name) VALUES (?, ?, ?, ?)"
-    ).bind(userId, username, hash, displayName || username).run();
-    await env.DB.prepare(
-      "INSERT INTO organizations (id, name, owner_user_id) VALUES (?, ?, ?)"
-    ).bind(organizationId, organizationName, userId).run();
-    await env.DB.prepare(
-      "INSERT INTO memberships (id, organization_id, user_id, role) VALUES (?, ?, ?, 'owner')"
-    ).bind(crypto.randomUUID(), organizationId, userId).run();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO users (id, username, password_hash, display_name) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM users)"
+      ).bind(userId, username, hash, displayName || username),
+      env.DB.prepare(
+        "INSERT INTO organizations (id, name, owner_user_id) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ?)"
+      ).bind(organizationId, organizationName, userId, userId),
+      env.DB.prepare(
+        "INSERT INTO memberships (id, organization_id, user_id, role) SELECT ?, ?, ?, 'owner' WHERE EXISTS (SELECT 1 FROM organizations WHERE id = ? AND owner_user_id = ?)"
+      ).bind(crypto.randomUUID(), organizationId, userId, organizationId, userId)
+    ]);
+    const created = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(userId).first<{ id: string }>();
+    if (!created) return json({ error: "Owner setup has already been completed." }, 409);
     await audit(env, "owner.bootstrap", userId, "success");
     const session = await createSession(env, userId);
     return json({ success: true, user: { id: userId, username, display_name: displayName || username } }, 201, {

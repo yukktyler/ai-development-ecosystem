@@ -63,7 +63,7 @@
         </div>
         <div class="grid" aria-label="Workspace modules">
           <article><h3>AI Provider Center</h3><p>Manage supported AI providers and encrypted credentials. No provider calls run until you choose a model and approve usage.</p><div class="actions"><button id="open-providers" type="button">Open Provider Center</button></div></article>
-          <article><h3>Projects & Code</h3><p>Organize repositories, tasks, generated artifacts, and development environments.</p></article>
+          <article><h3>Projects & Code</h3><p>Create workspaces, link repositories, and track tasks, artifacts, and workflow runs.</p><div class="actions"><button id="open-projects" type="button">Open Projects</button></div></article>
           <article><h3>Agent Departments</h3><p>Coordinate research, architecture, coding, QA, security, and deployment agents.</p></article>
           <article><h3>Autonomous Workflows</h3><p>Run checkpointed workflows with retries, approvals, and execution history.</p></article>
           <article><h3>Security & Access</h3><p>Manage roles, sessions, audit history, and production approval gates.</p></article>
@@ -112,6 +112,41 @@
           </div>
         </section>
         </div>
+        <section id="projects-center" class="panel hidden" aria-labelledby="projects-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Workspace · Projects & Code</div>
+              <h2 id="projects-center-title">Projects & Code</h2>
+              <p>Organize projects and repository links. Project records are private to your organization by default.</p>
+            </div>
+            <button id="projects-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="projects-message" class="message" role="status" aria-live="polite"></div>
+          <div class="project-layout">
+            <div class="project-list-panel">
+              <div class="section-heading"><h3>Your projects</h3><span id="project-count" class="hint">0 projects</span></div>
+              <div id="project-list" class="project-list"></div>
+            </div>
+            <div class="provider-form-panel">
+              <h3>Create a project</h3>
+              <form id="project-form">
+                <div class="field"><label for="project-name">Project name</label><input id="project-name" maxlength="100" required /></div>
+                <div class="field"><label for="project-description">Description</label><textarea id="project-description" rows="3" maxlength="2000"></textarea></div>
+                <div class="policy-grid">
+                  <div class="field"><label for="project-type">Project type</label><select id="project-type"><option value="website">Website</option><option value="api">API / Backend</option><option value="mobile_app">Mobile app</option><option value="desktop_app">Desktop app</option><option value="ai_agent">AI agent</option><option value="automation">Automation</option><option value="other">Other</option></select></div>
+                  <div class="field"><label for="project-language">Default language</label><select id="project-language"><option value="en">English</option><option value="km">Khmer</option><option value="zh">Chinese</option></select></div>
+                </div>
+                <div class="field"><label for="project-repository">Repository URL (optional)</label><input id="project-repository" type="url" inputmode="url" placeholder="https://github.com/owner/repository" /></div>
+                <div class="policy-grid">
+                  <div class="field"><label for="project-branch">Default branch</label><input id="project-branch" value="main" maxlength="120" required /></div>
+                  <div class="field"><label for="project-visibility">Visibility</label><select id="project-visibility"><option value="private">Private</option><option value="public">Public</option></select></div>
+                </div>
+                <p class="hint">No repository is cloned and no external GitHub API is called when creating a project.</p>
+                <div class="actions"><button id="create-project" type="submit">Create project</button></div>
+              </form>
+            </div>
+          </div>
+        </section>
         <section id="usage-center" class="panel hidden" aria-labelledby="usage-center-title">
           <div class="provider-heading">
             <div>

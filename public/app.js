@@ -1049,4 +1049,155 @@ $("workflow-form").addEventListener("submit", async (event) => {
   }
 });
 
+
+function renderSecurityCenter(data) {
+  const members = $("security-members");
+  members.replaceChildren();
+  $("security-member-count").textContent = (data.members || []).length + " members";
+  for (const member of data.members || []) {
+    const card = document.createElement("article");
+    card.className = "security-item";
+    const heading = document.createElement("strong");
+    heading.textContent = member.display_name || member.username;
+    const meta = document.createElement("span");
+    meta.className = "provider-meta";
+    meta.textContent = "@" + member.username + " · " + member.role + " · " + member.status + " · " + Number(member.active_sessions || 0) + " active sessions";
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const role = document.createElement("select");
+    const roleOptions = activeUser?.role === "owner" ? ["owner","admin","developer","viewer"] : ["developer","viewer"];
+    for (const value of roleOptions) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value[0].toUpperCase() + value.slice(1);
+      role.append(option);
+    }
+    role.value = member.role;
+    role.disabled = member.id === activeUser?.id || (!roleOptions.includes(member.role));
+    role.addEventListener("change", async () => {
+      role.disabled = true;
+      try {
+        await api("/api/security/members/" + encodeURIComponent(member.id), {
+          method: "PATCH", body: JSON.stringify({ role: role.value })
+        });
+        showMessage($("security-message"), "Role updated.");
+        await loadSecurityCenter();
+      } catch (error) {
+        showMessage($("security-message"), error.message);
+        role.value = member.role;
+        role.disabled = false;
+      }
+    });
+    actions.append(role);
+    if (member.id !== activeUser?.id) {
+      const status = document.createElement("select");
+      for (const value of ["active","suspended","disabled"]) {
+        const option = document.createElement("option");
+        option.value = value; option.textContent = value[0].toUpperCase()+value.slice(1); status.append(option);
+      }
+      status.value = member.status;
+      status.addEventListener("change", async () => {
+        status.disabled = true;
+        try {
+          await api("/api/security/members/" + encodeURIComponent(member.id), {
+            method: "PATCH", body: JSON.stringify({ status: status.value })
+          });
+          showMessage($("security-message"), "Member status updated. Non-active accounts have all sessions revoked.");
+          await loadSecurityCenter();
+        } catch (error) { showMessage($("security-message"), error.message); status.value = member.status; status.disabled = false; }
+      });
+      actions.append(status);
+    }
+    if (Number(member.active_sessions || 0) > 0) {
+      const revoke = document.createElement("button");
+      revoke.type = "button"; revoke.className = "secondary small-button"; revoke.textContent = "Revoke sessions";
+      revoke.addEventListener("click", async () => {
+        if (!window.confirm("Revoke every active session for @" + member.username + "?")) return;
+        revoke.disabled = true;
+        try {
+          const result = await api("/api/security/members/" + encodeURIComponent(member.id) + "/revoke-sessions", { method:"POST", body:"{}" });
+          showMessage($("security-message"), "Revoked " + Number(result.revoked || 0) + " session(s).");
+          await loadSecurityCenter();
+        } catch(error) { showMessage($("security-message"), error.message); revoke.disabled = false; }
+      });
+      actions.append(revoke);
+    }
+    card.append(heading, meta, actions);
+    members.append(card);
+  }
+
+  const sessions = $("security-sessions");
+  sessions.replaceChildren();
+  for (const session of data.sessions || []) {
+    const card = document.createElement("article"); card.className = "security-item";
+    const heading = document.createElement("strong"); heading.textContent = session.username;
+    const meta = document.createElement("span"); meta.className = "provider-meta";
+    meta.textContent = session.role + " · started " + session.created_at + " · expires " + session.expires_at;
+    card.append(heading, meta); sessions.append(card);
+  }
+  if (!(data.sessions || []).length) {
+    const empty = document.createElement("p"); empty.className = "hint"; empty.textContent = "No active sessions."; sessions.append(empty);
+  }
+
+  const audit = $("security-audit");
+  audit.replaceChildren();
+  for (const entry of data.auditLogs || []) {
+    const card = document.createElement("article"); card.className = "security-item";
+    const heading = document.createElement("strong"); heading.textContent = entry.action;
+    const meta = document.createElement("span"); meta.className = "provider-meta";
+    meta.textContent = entry.outcome + " · " + entry.created_at + " · " + entry.actor_type;
+    card.append(heading, meta); audit.append(card);
+  }
+  if (!(data.auditLogs || []).length) {
+    const empty = document.createElement("p"); empty.className = "hint"; empty.textContent = "No audit events recorded yet."; audit.append(empty);
+  }
+}
+
+async function loadSecurityCenter() {
+  const data = await api("/api/security");
+  renderSecurityCenter(data);
+  const canCreatePrivileged = activeUser?.role === "owner";
+  for (const option of $("security-role").options) {
+    option.disabled = ["admin","owner"].includes(option.value) && !canCreatePrivileged;
+  }
+}
+
+$("open-security").addEventListener("click", async () => {
+  $("dashboard-home").classList.add("hidden");
+  for (const id of ["provider-center","projects-center","agents-center","usage-center","workflows-center"]) $(id).classList.add("hidden");
+  $("security-center").classList.remove("hidden");
+  showMessage($("security-message"), "Loading workspace security…");
+  try { await loadSecurityCenter(); showMessage($("security-message"), "Workspace access controls loaded."); }
+  catch (error) { showMessage($("security-message"), error.message); }
+});
+
+$("security-back").addEventListener("click", () => {
+  $("security-center").classList.add("hidden");
+  $("dashboard-home").classList.remove("hidden");
+});
+
+$("security-member-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = $("security-create-member");
+  submit.disabled = true;
+  try {
+    const result = await api("/api/security/members", {
+      method: "POST",
+      body: JSON.stringify({
+        username: $("security-username").value,
+        displayName: $("security-display").value,
+        password: $("security-password").value,
+        role: $("security-role").value
+      })
+    });
+    $("security-member-form").reset();
+    showMessage($("security-message"), "Created @" + result.member.username + ". Share the temporary password securely; it is not shown again.");
+    await loadSecurityCenter();
+  } catch (error) {
+    showMessage($("security-message"), error.message);
+  } finally {
+    submit.disabled = !["owner","admin"].includes(activeUser?.role);
+  }
+});
+
 initialize();

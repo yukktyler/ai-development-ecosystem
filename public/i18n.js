@@ -1,668 +1,307 @@
-(() => {
-  "use strict";
-  const dictionaries = {
-    en: {},
-    km: {
-      "Language":"ភាសា","Secure workspace":"កន្លែងធ្វើការដែលមានសុវត្ថិភាព",
-      "Autonomous software engineering platform":"វេទិកាវិស្វកម្មកម្មវិធីស្វ័យប្រវត្តិ",
-      "Build with an":"បង្កើតជាមួយ","AI team.":"ក្រុម AI។",
-      "A secure workspace for planning, building, testing, and deploying software with coordinated AI agents. Your projects, credentials, and approvals stay under your control.":"កន្លែងធ្វើការដែលមានសុវត្ថិភាព សម្រាប់រៀបចំផែនការ បង្កើត សាកល្បង និងដាក់ឱ្យដំណើរការកម្មវិធីដោយប្រើ AI Agents ដែលសហការគ្នា។ គម្រោង ព័ត៌មានសម្ងាត់ និងការអនុម័តរបស់អ្នកស្ថិតក្រោមការគ្រប់គ្រងរបស់អ្នក។",
-      "Owner access":"ការចូលប្រើរបស់ Owner","Sign in to your workspace":"ចូលទៅកាន់ Workspace របស់អ្នក",
-      "Use your Owner username and password.":"ប្រើ Username និង Password របស់ Owner។",
-      "Username":"ឈ្មោះអ្នកប្រើ","Password":"ពាក្យសម្ងាត់","Sign in":"ចូលប្រើ",
-      "First-time setup":"ការកំណត់រចនាសម្ព័ន្ធដំបូង","Create the first Owner":"បង្កើត Owner ដំបូង",
-      "Owner bootstrap can only be completed once, using the private Worker secret.":"ការបង្កើត Owner ដំបូងអាចធ្វើបានតែម្តងប៉ុណ្ណោះ ដោយប្រើ Worker Secret ឯកជន។",
-      "Private bootstrap key":"សោ Bootstrap ឯកជន","Owner username":"Username របស់ Owner",
-      "Display name":"ឈ្មោះបង្ហាញ","Strong password (12–128 characters)":"ពាក្យសម្ងាត់រឹងមាំ (12–128 តួអក្សរ)",
-      "Workspace name":"ឈ្មោះ Workspace","Create Owner workspace":"បង្កើត Workspace របស់ Owner",
-      "The bootstrap key is never stored in the browser after submission. This setup closes automatically after the first Owner is created.":"សោ Bootstrap មិនត្រូវបានរក្សាទុកក្នុង Browser ក្រោយពេលបញ្ជូនទេ។ ការកំណត់នេះនឹងបិទដោយស្វ័យប្រវត្តិបន្ទាប់ពីបង្កើត Owner ដំបូង។",
-      "Owner control center":"មជ្ឈមណ្ឌលគ្រប់គ្រង Owner","Welcome":"សូមស្វាគមន៍",
-      "Sign out":"ចាកចេញ","Workspace modules":"ម៉ូឌុល Workspace",
-      "AI Provider Center":"មជ្ឈមណ្ឌល AI Provider","Manage supported AI providers and encrypted credentials. No provider calls run until you choose a model and approve usage.":"គ្រប់គ្រង AI Providers និងព័ត៌មានសម្ងាត់ដែលបានអ៊ិនគ្រីប។ មិនមានការហៅ Provider ទេ រហូតដល់អ្នកជ្រើសរើស Model និងអនុម័តការប្រើប្រាស់។",
-      "Open Provider Center":"បើកមជ្ឈមណ្ឌល Provider","Projects & Code":"គម្រោង និងកូដ",
-      "Create workspaces, link repositories, and track tasks, artifacts, and workflow runs.":"បង្កើត Workspace ភ្ជាប់ Repository និងតាមដាន Tasks, Artifacts និង Workflow Runs។",
-      "Open Projects":"បើកគម្រោង","Agent Departments":"ផ្នែក AI Agents",
-      "Manage organization-scoped agent profiles across research, architecture, coding, QA, security, and deployment. Profiles do not execute AI.":"គ្រប់គ្រងទម្រង់ Agent តាមផ្នែកស្រាវជ្រាវ ស្ថាបត្យកម្ម ការសរសេរកូដ QA សុវត្ថិភាព និង Deployment។ ទម្រង់ទាំងនេះមិនដំណើរការ AI ទេ។",
-      "Open Agent Departments":"បើកផ្នែក AI Agents","Autonomous Workflows":"Workflows ស្វ័យប្រវត្តិ",
-      "Design task plans, assign agents, and require Owner approval before any future execution.":"រៀបចំផែនការ Tasks ចាត់តាំង Agents និងទាមទារការអនុម័តពី Owner មុនពេលដំណើរការ។",
-      "Open Workflows":"បើក Workflows","Security & Access":"សុវត្ថិភាព និងសិទ្ធិចូលប្រើ",
-      "Manage organization members, account roles, active sessions, and audit history with server-side permission checks.":"គ្រប់គ្រងសមាជិក អត្តសញ្ញាណតួនាទី Sessions និងប្រវត្តិសវនកម្ម ដោយមានការត្រួតពិនិត្យសិទ្ធិនៅ Server។",
-      "Open Security Center":"បើកមជ្ឈមណ្ឌលសុវត្ថិភាព","Usage & Budget":"ការប្រើប្រាស់ និងថវិកា",
-      "Set default-deny AI execution, approvals, and monthly/daily spending limits.":"កំណត់ការបិទ AI Execution ជាលំនាំដើម ការអនុម័ត និងកម្រិតចំណាយប្រចាំថ្ងៃ/ខែ។",
-      "Open Usage & Budget":"បើកការប្រើប្រាស់ និងថវិកា","Back":"ត្រឡប់ក្រោយ",
-      "Loading providers…":"កំពុងផ្ទុក Providers…","Provider registry loaded. No AI calls have been made.":"បានផ្ទុកបញ្ជី Providers។ មិនមានការហៅ AI ទេ។",
-      "No provider keys saved yet.":"មិនទាន់មាន Provider Keys ដែលបានរក្សាទុកទេ។",
-      "Save a provider key":"រក្សាទុក Provider Key","Provider":"Provider","Credential label":"ស្លាកព័ត៌មានសម្ងាត់",
-      "API key":"API Key","Encrypt and save key":"អ៊ិនគ្រីប និងរក្សាទុក Key",
-      "Your projects":"គម្រោងរបស់អ្នក","Create a project":"បង្កើតគម្រោង","Project name":"ឈ្មោះគម្រោង",
-      "Description":"ការពិពណ៌នា","Project type":"ប្រភេទគម្រោង","Default language":"ភាសាលំនាំដើម",
-      "Create project":"បង្កើតគម្រោង","Your agent team":"ក្រុម Agent របស់អ្នក",
-      "Create an agent profile":"បង្កើតទម្រង់ Agent","Agent name":"ឈ្មោះ Agent",
-      "Department":"ផ្នែក","Role description":"ការពិពណ៌នាតួនាទី","Create agent profile":"បង្កើតទម្រង់ Agent",
-      "Workflow plans":"ផែនការ Workflow","Create a workflow plan":"បង្កើតផែនការ Workflow",
-      "Workflow name":"ឈ្មោះ Workflow","Add step":"បន្ថែមជំហាន","Submit for approval":"បញ្ជូនសម្រាប់ការអនុម័ត",
-      "Security & Access Center":"មជ្ឈមណ្ឌលសុវត្ថិភាព និងសិទ្ធិចូលប្រើ",
-      "Workspace members":"សមាជិក Workspace","Create workspace member":"បង្កើតសមាជិក Workspace",
-      "Temporary password":"ពាក្យសម្ងាត់បណ្ដោះអាសន្ន","Workspace role":"តួនាទី Workspace",
-      "Create member":"បង្កើតសមាជិក","Active sessions":"Sessions សកម្ម","Audit history":"ប្រវត្តិសវនកម្ម",
-      "AI Execution Policy":"គោលការណ៍ AI Execution","Allow AI execution":"អនុញ្ញាត AI Execution",
-      "Allow paid models":"អនុញ្ញាត Paid Models","Require Owner approval":"ទាមទារការអនុម័តពី Owner",
-      "Save AI policy":"រក្សាទុកគោលការណ៍ AI","Monthly usage":"ការប្រើប្រាស់ប្រចាំខែ",
-      "Daily usage":"ការប្រើប្រាស់ប្រចាំថ្ងៃ","Foundation + Provider Center · Production authentication and provider credential storage.":"មូលដ្ឋានប្រព័ន្ធ + មជ្ឈមណ្ឌល Provider · Authentication និងការរក្សាទុកព័ត៌មានសម្ងាត់ Provider ក្នុង Production។"
-,
-      "AI Development Ecosystem": "ប្រព័ន្ធអេកូឡូស៊ីអភិវឌ្ឍន៍ AI",
-      "AI Control Center": "មជ្ឈមណ្ឌលគ្រប់គ្រង AI",
-      "One place to manage providers, agents, projects, and execution policies.": "កន្លែងតែមួយសម្រាប់គ្រប់គ្រង Providers, Agents, គម្រោង និងគោលការណ៍ប្រតិបត្តិការ។",
-      "Coordinated tasks with checkpoints, retries, and traceable results.": "ការងារសហការដែលមានចំណុចត្រួតពិនិត្យ ការសាកល្បងឡើងវិញ និងលទ្ធផលអាចតាមដានបាន។",
-      "Secure by design": "រចនាឡើងដោយផ្តោតលើសុវត្ថិភាព",
-      "Isolated execution, least-privilege permissions, and auditable actions.": "ការប្រតិបត្តិដាច់ដោយឡែក សិទ្ធិតិចបំផុត និងសកម្មភាពអាចធ្វើសវនកម្មបាន។",
-      "Phase 2 · Provider Center": "ដំណាក់កាលទី 2 · មជ្ឈមណ្ឌល Provider",
-      "Store provider credentials encrypted inside your workspace. Keys are never returned to the browser after saving and are not tested or used automatically.": "រក្សាទុកព័ត៌មានសម្ងាត់ Provider ដោយអ៊ិនគ្រីបក្នុង Workspace។ Key មិនត្រូវបានផ្ញើត្រឡប់ទៅ Browser ក្រោយរក្សាទុក ហើយមិនត្រូវបានសាកល្បង ឬប្រើដោយស្វ័យប្រវត្តិទេ។",
-      "Supported providers": "Providers ដែលគាំទ្រ",
-      "Saved credentials": "ព័ត៌មានសម្ងាត់ដែលបានរក្សាទុក",
-      "Custom HTTPS endpoint": "HTTPS Endpoint ផ្ទាល់ខ្លួន",
-      "Keys are encrypted with AES-256-GCM before being stored in D1. No model requests are made when saving.": "Key ត្រូវបានអ៊ិនគ្រីបដោយ AES-256-GCM មុនពេលរក្សាទុកក្នុង D1។ ការរក្សាទុកមិនបង្កើតសំណើ Model ទេ។",
-      "Workspace · Projects & Code": "Workspace · គម្រោង និងកូដ",
-      "Organize projects and repository links. Project records are private to your organization by default.": "រៀបចំគម្រោង និងតំណភ្ជាប់ Repository។ កំណត់ត្រាគម្រោងត្រូវបានកំណត់ជាឯកជនសម្រាប់អង្គភាពរបស់អ្នកតាមលំនាំដើម។",
-      "0 projects": "គ្មានគម្រោង",
-      "Website": "គេហទំព័រ",
-      "API / Backend": "API / Backend",
-      "Mobile app": "កម្មវិធីទូរស័ព្ទ",
-      "Desktop app": "កម្មវិធី Desktop",
-      "AI agent": "AI Agent",
-      "Automation": "ស្វ័យប្រវត្តិកម្ម",
-      "Other": "ផ្សេងៗ",
-      "Khmer": "ខ្មែរ",
-      "Chinese": "ភាសាចិន",
-      "Repository URL (optional)": "URL Repository (ជាជម្រើស)",
-      "Default branch": "Branch លំនាំដើម",
-      "Visibility": "ភាពមើលឃើញ",
-      "Private · organization only": "ឯកជន · សម្រាប់តែអង្គភាព",
-      "No repository is cloned and no external GitHub API is called when creating a project.": "មិនមានការចម្លង Repository ឬហៅ GitHub API ខាងក្រៅនៅពេលបង្កើតគម្រោងទេ។",
-      "Teams · Agent Departments": "ក្រុម · ផ្នែក AI Agents",
-      "Create and organize agent profiles for your organization. These are configuration records only; no AI model is called and no task is executed.": "បង្កើត និងរៀបចំទម្រង់ Agent សម្រាប់អង្គភាព។ ទាំងនេះជាកំណត់ត្រាកំណត់រចនាសម្ព័ន្ធប៉ុណ្ណោះ មិនមានការហៅ AI Model ឬដំណើរការ Task ទេ។",
-      "0 agents": "គ្មាន Agent",
-      "New profiles start idle. Activation only changes profile status; it does not run an AI model.": "Profile ថ្មីចាប់ផ្តើមក្នុងស្ថានភាព Idle។ ការបើកដំណើរការផ្លាស់ប្តូរស្ថានភាព Profile ប៉ុណ្ណោះ មិនដំណើរការ AI Model ទេ។",
-      "Automation · Approval-first": "ស្វ័យប្រវត្តិកម្ម · ត្រូវអនុម័តជាមុន",
-      "Design task sequences, assign your agents, and submit the plan for Owner approval. Approval records the decision only; it never starts AI execution.": "រៀបចំលំដាប់ Task ចាត់តាំង Agents និងបញ្ជូនផែនការសម្រាប់ Owner អនុម័ត។ ការអនុម័តកត់ត្រាការសម្រេចចិត្តប៉ុណ្ណោះ មិនចាប់ផ្តើម AI Execution ទេ។",
-      "0 workflows": "គ្មាន Workflow",
-      "Each step creates a pending task. Optional agent assignment is restricted to your organization. Nothing is queued or executed.": "ជំហាននីមួយៗបង្កើត Task ដែលកំពុងរង់ចាំ។ ការចាត់តាំង Agent ជាជម្រើស ត្រូវបានកំណត់ត្រឹមអង្គភាពរបស់អ្នក។ មិនមានអ្វីត្រូវបានដាក់ជាជួរ ឬដំណើរការទេ។",
-      "Governance · Security & Access": "អភិបាលកិច្ច · សុវត្ថិភាព និងសិទ្ធិចូលប្រើ",
-      "Manage members and revoke sessions. Role changes are enforced by the API; at least one active Owner must remain.": "គ្រប់គ្រងសមាជិក និងដកសិទ្ធិ Session។ ការផ្លាស់ប្តូរតួនាទីត្រូវបានអនុវត្តដោយ API ហើយត្រូវមាន Owner សកម្មយ៉ាងតិចម្នាក់ជានិច្ច។",
-      "0 members": "គ្មានសមាជិក",
-      "At least 12 characters. Share it securely with the new member.": "យ៉ាងតិច 12 តួអក្សរ។ សូមចែករំលែកវាជាមួយសមាជិកថ្មីដោយសុវត្ថិភាព។",
-      "Developer": "អ្នកអភិវឌ្ឍន៍",
-      "Viewer": "អ្នកមើល",
-      "Admin · Owner only": "Admin · សម្រាប់ Owner ប៉ុណ្ណោះ",
-      "Owner · Owner only": "Owner · សម្រាប់ Owner ប៉ុណ្ណោះ",
-      "Usernames are unique across the platform. Admins can create Developer and Viewer accounts only.": "Username ត្រូវតែមានតែមួយទូទាំង Platform។ Admin អាចបង្កើតតែគណនី Developer និង Viewer ប៉ុណ្ណោះ។",
-      "Latest 100": "100 ចុងក្រោយ",
-      "Safety · Usage & Budget": "សុវត្ថិភាព · ការប្រើប្រាស់ និងថវិកា",
-      "AI execution and paid models are disabled by default. Saving a policy does not call any provider or spend credits.": "AI Execution និង Paid Models ត្រូវបានបិទតាមលំនាំដើម។ ការរក្សាទុកគោលការណ៍មិនហៅ Provider ឬចំណាយ Credit ទេ។",
-      "Remaining: $0.00": "នៅសល់៖ $0.00",
-      "Disabled by default. Required before any agent can call a model.": "បិទតាមលំនាំដើម។ ត្រូវបើកជាមុនសិន មុនពេល Agent អាចហៅ Model បាន។",
-      "Requires AI execution and non-zero daily and monthly budgets.": "តម្រូវឱ្យបើក AI Execution និងកំណត់ថវិកាប្រចាំថ្ងៃ និងប្រចាំខែដែលធំជាងសូន្យ។",
-      "Keep approval checkpoints before autonomous execution.": "រក្សាចំណុចអនុម័តមុនពេលប្រតិបត្តិការស្វ័យប្រវត្តិ។",
-      "Monthly budget (USD)": "ថវិកាប្រចាំខែ (USD)",
-      "Daily budget (USD)": "ថវិកាប្រចាំថ្ងៃ (USD)",
-      "Max concurrent runs": "ចំនួន Runs អតិបរមាក្នុងពេលតែមួយ",
-      "Max tokens per request": "ចំនួន Tokens អតិបរមាក្នុងមួយសំណើ",
-      "Request failed": "សំណើមិនបានជោគជ័យ",
-      "Signing in…": "កំពុងចូលប្រើ…",
-      "Creating the first Owner account…": "កំពុងបង្កើតគណនី Owner ដំបូង…",
-      "Cannot reach the authentication service.": "មិនអាចភ្ជាប់ទៅសេវាផ្ទៀងផ្ទាត់អត្តសញ្ញាណបានទេ។",
-      "No active sessions.": "មិនមាន Session សកម្មទេ។",
-      "No audit events recorded yet.": "មិនទាន់មានព្រឹត្តិការណ៍សវនកម្មទេ។",
-      "Loading members, sessions, and audit history…": "កំពុងផ្ទុកសមាជិក Sessions និងប្រវត្តិសវនកម្ម…",
-      "Security controls loaded. Changes are checked again by the server.": "បានផ្ទុកការគ្រប់គ្រងសុវត្ថិភាព។ Server នឹងត្រួតពិនិត្យការផ្លាស់ប្តូរឡើងវិញ។",
-      "Creating workspace member…": "កំពុងបង្កើតសមាជិក Workspace…",
-      "Member created. Share the temporary password securely.": "បានបង្កើតសមាជិក។ សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព។",
-      "Free-first · binding required": "ផ្តោតលើ Free ជាមុន · ត្រូវការការភ្ជាប់",
-      "Credential saved · not verified": "បានរក្សាទុកព័ត៌មានសម្ងាត់ · មិនទាន់ផ្ទៀងផ្ទាត់",
-      "Not connected": "មិនទាន់ភ្ជាប់",
-      "No API key required": "មិនត្រូវការ API Key",
-      "Key saved": "បានរក្សាទុក Key",
-      "Remove": "លុបចេញ",
-      "Remove this saved provider credential?": "តើអ្នកចង់លុបព័ត៌មានសម្ងាត់ Provider ដែលបានរក្សាទុកនេះឬ?",
-      "Credential removed.": "បានលុបព័ត៌មានសម្ងាត់។",
-      "This provider requires its public HTTPS endpoint. Keys are encrypted with AES-256-GCM before storage; no model request is made.": "Provider នេះត្រូវការ HTTPS Endpoint សាធារណៈរបស់វា។ Key ត្រូវបានអ៊ិនគ្រីបដោយ AES-256-GCM មុនរក្សាទុក ហើយមិនមានសំណើ Model ទេ។",
-      "Keys are encrypted with AES-256-GCM before storage. Saving a key does not call the provider or incur model usage.": "Key ត្រូវបានអ៊ិនគ្រីបដោយ AES-256-GCM មុនរក្សាទុក។ ការរក្សាទុក Key មិនហៅ Provider ឬប្រើប្រាស់ Model ទេ។",
-      "Encrypting and saving credential…": "កំពុងអ៊ិនគ្រីប និងរក្សាទុកព័ត៌មានសម្ងាត់…",
-      "Credential saved encrypted. Provider connection has not been tested.": "បានរក្សាទុកព័ត៌មានសម្ងាត់ដោយអ៊ិនគ្រីប។ មិនទាន់បានសាកល្បងការភ្ជាប់ Provider ទេ។",
-      "No projects yet. Create your first workspace to start organizing code and tasks.": "មិនទាន់មានគម្រោងទេ។ បង្កើត Workspace ដំបូង ដើម្បីចាប់ផ្តើមរៀបចំកូដ និង Tasks។",
-      "No description provided.": "មិនមានការពិពណ៌នាទេ។",
-      "Project archived. Its data has been retained.": "បានដាក់គម្រោងក្នុងបណ្ណសារ។ ទិន្នន័យរបស់វានៅតែត្រូវបានរក្សាទុក។",
-      "Read-only: your role cannot create or update projects.": "មើលបានតែប៉ុណ្ណោះ៖ តួនាទីរបស់អ្នកមិនអាចបង្កើត ឬកែប្រែគម្រោងបានទេ។",
-      "Loading projects…": "កំពុងផ្ទុកគម្រោង…",
-      "Projects are isolated to your organization.": "គម្រោងត្រូវបានបំបែកដាច់ដោយឡែកតាមអង្គភាពរបស់អ្នក។",
-      "Creating project…": "កំពុងបង្កើតគម្រោង…",
-      "Project created. No repository was cloned and no external API was called.": "បានបង្កើតគម្រោង។ មិនមាន Repository ត្រូវបាន Clone ឬ API ខាងក្រៅត្រូវបានហៅទេ។",
-      "Read-only: only the Owner can change AI execution and budget policy.": "មើលបានតែប៉ុណ្ណោះ៖ មានតែ Owner ប៉ុណ្ណោះដែលអាចផ្លាស់ប្តូរ AI Execution និងគោលការណ៍ថវិកា។",
-      "Loading usage policy…": "កំពុងផ្ទុកគោលការណ៍ប្រើប្រាស់…",
-      "AI execution remains disabled until the Owner explicitly enables it.": "AI Execution នៅតែបិទ រហូតដល់ Owner បើកវាដោយច្បាស់លាស់។",
-      "Saving policy…": "កំពុងរក្សាទុកគោលការណ៍…",
-      "AI execution policy saved. No provider was called.": "បានរក្សាទុកគោលការណ៍ AI Execution។ មិនមាន Provider ត្រូវបានហៅទេ។",
-      "No agent profiles yet. Create your first profile to define your AI team's departments.": "មិនទាន់មាន Agent Profile ទេ។ បង្កើត Profile ដំបូង ដើម្បីកំណត់ផ្នែកនៃក្រុម AI របស់អ្នក។",
-      "No role description provided.": "មិនមានការពិពណ៌នាតួនាទីទេ។",
-      "Agent profile updated. No AI execution was started.": "បានធ្វើបច្ចុប្បន្នភាព Agent Profile។ មិនមាន AI Execution ត្រូវបានចាប់ផ្តើមទេ។",
-      "Read-only: only Owner or Admin can create or update agent profiles.": "មើលបានតែប៉ុណ្ណោះ៖ មានតែ Owner ឬ Admin ប៉ុណ្ណោះដែលអាចបង្កើត ឬកែប្រែ Agent Profile។",
-      "Loading agent profiles…": "កំពុងផ្ទុក Agent Profiles…",
-      "Organization-scoped agent registry loaded. Profiles are idle configuration; no model has been called.": "បានផ្ទុកបញ្ជី Agent តាមអង្គភាព។ Profiles គ្រាន់តែជាការកំណត់រចនាសម្ព័ន្ធ Idle ប៉ុណ្ណោះ មិនមាន Model ត្រូវបានហៅទេ។",
-      "Creating agent profile…": "កំពុងបង្កើត Agent Profile…",
-      "Agent profile created. No AI model was called and no task was run.": "បានបង្កើត Agent Profile។ មិនមាន AI Model ត្រូវបានហៅ ឬ Task ត្រូវបានដំណើរការទេ។",
-      "Optional details and acceptance criteria": "ព័ត៌មានលម្អិត និងលក្ខខណ្ឌទទួលយក (ជាជម្រើស)",
-      "No workflow plans yet. Create a plan and submit it for Owner approval.": "មិនទាន់មាន Workflow Plan ទេ។ បង្កើតផែនការ ហើយបញ្ជូនសម្រាប់ Owner អនុម័ត។",
-      "No additional instructions.": "មិនមានការណែនាំបន្ថែមទេ។",
-      "Read-only: your role cannot create workflow plans.": "មើលបានតែប៉ុណ្ណោះ៖ តួនាទីរបស់អ្នកមិនអាចបង្កើត Workflow Plan បានទេ។",
-      "Loading workflow plans…": "កំពុងផ្ទុក Workflow Plans…",
-      "Plans are approval-gated. Approval does not start AI or execute tasks.": "ផែនការត្រូវឆ្លងកាត់ការអនុម័ត។ ការអនុម័តមិនចាប់ផ្តើម AI ឬដំណើរការ Tasks ទេ។",
-      "A workflow can contain at most 12 steps.": "Workflow មួយអាចមានបានច្រើនបំផុត 12 ជំហាន។",
-      "Workflow submitted for Owner approval. Tasks are pending and no AI execution was started.": "បានបញ្ជូន Workflow សម្រាប់ Owner អនុម័ត។ Tasks កំពុងរង់ចាំ ហើយមិនមាន AI Execution ត្រូវបានចាប់ផ្តើមទេ។",
-      "Role updated.": "បានធ្វើបច្ចុប្បន្នភាពតួនាទី។",
-      "Member status updated. Non-active accounts have all sessions revoked.": "បានធ្វើបច្ចុប្បន្នភាពស្ថានភាពសមាជិក។ គណនីដែលមិនសកម្មត្រូវបានដក Session ទាំងអស់។",
-      "Loading workspace security…": "កំពុងផ្ទុកសុវត្ថិភាព Workspace…",
-      "Workspace access controls loaded.": "បានផ្ទុកការគ្រប់គ្រងសិទ្ធិចូលប្រើ Workspace។",
-      "Share the temporary password securely; it is not shown again.": "សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនត្រូវបានបង្ហាញម្តងទៀតទេ។"
-,
-      "English": "អង់គ្លេស",
-      "Research": "ស្រាវជ្រាវ",
-      "Architecture": "ស្ថាបត្យកម្ម",
-      "Coding": "ការសរសេរកូដ",
-      "Quality Assurance": "ការធានាគុណភាព",
-      "Security": "សុវត្ថិភាព",
-      "Deployment": "ការដាក់ឱ្យដំណើរការ",
-      "Product": "ផលិតផល",
-      "Documentation": "ឯកសារបច្ចេកទេស",
-      "Project": "គម្រោង",
-      "Steps": "ជំហាន",
-      "Owner setup is locked until the account owner configures the OWNER_BOOTSTRAP_KEY Worker secret. No default password or public setup key is provided.": "ការបង្កើត Owner ត្រូវបានចាក់សោ រហូតដល់ម្ចាស់គណនីកំណត់ Worker Secret OWNER_BOOTSTRAP_KEY។ មិនមានពាក្យសម្ងាត់លំនាំដើម ឬ Setup Key សាធារណៈទេ។",
-      "Member permissions updated.": "បានធ្វើបច្ចុប្បន្នភាពសិទ្ធិសមាជិក។"
-,
-      "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "លំនាំដើមសុវត្ថិភាព៖ AI Execution បិទ, Paid Models បិទ, ការអនុម័តបើក និងថវិកា $0។ គោលការណ៍ថវិកានឹងត្រូវបានអនុវត្តដោយ Agent Runtime នាពេលអនាគត មុនពេលហៅ Provider។",
-      "Docs": "ឯកសារ",
-      "No repository linked": "មិនទាន់មាន Repository ភ្ជាប់ទេ",
-      "Archive": "ដាក់ក្នុងបណ្ណសារ",
-      "Update": "ធ្វើបច្ចុប្បន្នភាព",
-      "Step": "ជំហាន",
-      "Task title": "ចំណងជើង Task",
-      "Describe the task": "ពិពណ៌នាអំពី Task",
-      "Task instructions": "សេចក្តីណែនាំ Task",
-      "Assign agent (optional)": "ចាត់តាំង Agent (ជាជម្រើស)",
-      "Unassigned": "មិនទាន់ចាត់តាំង",
-      "View steps": "មើលជំហាន",
-      "Hide steps": "លាក់ជំហាន",
-      "Revoke sessions": "ដក Session",
-      "Save": "រក្សាទុក",
-      "Approve plan": "អនុម័តផែនការ",
-      "Reject": "បដិសេធ",
-      "Select interface language": "ជ្រើសរើសភាសារបស់ចំណុចប្រទាក់",
-      "Describe this agent's responsibilities and boundaries.": "ពិពណ៌នាអំពីការទទួលខុសត្រូវ និងដែនកំណត់របស់ Agent នេះ។",
-      "e.g. Website release checklist": "ឧ. បញ្ជីត្រួតពិនិត្យការចេញផ្សាយគេហទំព័រ",
-      "Platform foundation": "មូលដ្ឋានគ្រឹះរបស់វេទិកា",
-      "Execution queue": "ជួរការងារប្រតិបត្តិ",
-      "0 jobs": "0 ការងារ",
-      "Dry-run preview only: tasks are not actually executed and no provider is called.": "នេះគ្រាន់តែជាការមើលជាមុនបែប Dry-run ប៉ុណ្ណោះ៖ មិនមានការអនុវត្ត Tasks ពិតប្រាកដ និងមិនហៅ Provider ទេ។",
-      "No execution jobs yet.": "មិនទាន់មានការងារប្រតិបត្តិទេ។",
-      "Queue dry-run": "ដាក់ចូលជួរ Dry-run",
-      "Run dry-run": "ដំណើរការ Dry-run",
-      "Cancel job": "បោះបង់ការងារ",
-      "Retry failed job": "ព្យាយាមការងារដែលបរាជ័យម្តងទៀត",
-      "Retry this failed execution job?": "តើអ្នកចង់ព្យាយាមការងារប្រតិបត្តិដែលបរាជ័យនេះម្តងទៀតឬ?",
-      "Execution retry queued.": "បានដាក់ការព្យាយាមប្រតិបត្តិឡើងវិញក្នុងជួរ។",
-      "Execution retry queued. Attempt": "បានដាក់ការព្យាយាមប្រតិបត្តិឡើងវិញក្នុងជួរ។ លើកទី",
-      "Dry-run completed. No AI provider was called and no usage was charged.": "បានបញ្ចប់ Dry-run។ មិនបានហៅ AI Provider និងមិនមានការគិតថ្លៃប្រើប្រាស់ទេ។",
-      "Dry-run preview only. Tasks are not actually executed.": "នេះគ្រាន់តែជាការមើលជាមុនបែប Dry-run ប៉ុណ្ណោះ។ មិនមានការអនុវត្ត Tasks ពិតប្រាកដទេ។",
-      "Execution queued in dry-run mode. No provider was called.": "បានដាក់ការងារចូលជួរក្នុងរបៀប Dry-run។ មិនបានហៅ Provider ទេ។",
-      "Execution job cancelled.": "បានបោះបង់ការងារប្រតិបត្តិ។",
-      "Cancel this queued execution job?": "តើអ្នកចង់បោះបង់ការងារដែលកំពុងរង់ចាំនេះឬ?",
-      "Check readiness": "ពិនិត្យភាពត្រៀមរួចរាល់",
-      "Owner-only preflight checks approval, provider connection, model catalog, budget and concurrency. Live execution remains disabled.": "ការត្រួតពិនិត្យជាមុនសម្រាប់ Owner ប៉ុណ្ណោះ៖ ពិនិត្យការអនុម័ត ការភ្ជាប់ Provider បញ្ជី Model ថវិកា និងការដំណើរការស្របគ្នា។ Live Execution នៅតែបិទ។",
-      "Execution job is queued and available for review.": "ការងារប្រតិបត្តិកំពុងរង់ចាំ និងត្រៀមសម្រាប់ការត្រួតពិនិត្យ。",
-      "Execution job is not in the queued state.": "ការងារប្រតិបត្តិមិនស្ថិតក្នុងស្ថានភាពរង់ចាំទេ។",
-      "Workflow is queued and ready for orchestration review.": "Workflow កំពុងរង់ចាំ និងត្រៀមសម្រាប់ការត្រួតពិនិត្យ Orchestration។",
-      "Workflow is not in the queued state.": "Workflow មិនស្ថិតក្នុងស្ថានភាពរង់ចាំទេ។",
-      "At least one verified credential belongs to an available provider.": "មាន Credential ដែលបានផ្ទៀងផ្ទាត់យ៉ាងហោចណាស់មួយ សម្រាប់ Provider ដែលអាចប្រើបាន។",
-      "No verified credential for an available provider was found.": "រកមិនឃើញ Credential ដែលបានផ្ទៀងផ្ទាត់សម្រាប់ Provider ដែលអាចប្រើបានទេ។",
-      "Enabled models from available providers are listed.": "មាន Model ដែលបានបើកពី Provider ដែលអាចប្រើបាន។",
-      "No enabled model from an available provider is listed.": "មិនមាន Model ដែលបានបើកពី Provider ដែលអាចប្រើបានទេ។",
-      "Preflight is informational only. Live execution remains disabled; no provider was called.": "ការត្រួតពិនិត្យនេះផ្តល់ព័ត៌មានប៉ុណ្ណោះ។ Live Execution នៅតែបិទ ហើយមិនបានហៅ Provider ទេ។",
-      "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "មានតែ Owner ប៉ុណ្ណោះដែលអាចដាក់ការងារចូលជួរ ឬដំណើរការ Dry-run។ មិនមានការហៅ AI Provider ទេ។",
-      "View execution logs": "មើលកំណត់ហេតុប្រតិបត្តិការ",
-      "Hide execution logs": "លាក់កំណត់ហេតុប្រតិបត្តិការ",
-      "Loading execution logs…": "កំពុងផ្ទុកកំណត់ហេតុប្រតិបត្តិការ…",
-      "Loading logs…": "កំពុងផ្ទុកកំណត់ហេតុ…",
-      "No execution events have been recorded yet.": "មិនទាន់មានព្រឹត្តិការណ៍ប្រតិបត្តិការត្រូវបានកត់ត្រានៅឡើយទេ។",
-      "Event metadata": "ទិន្នន័យបន្ថែមរបស់ព្រឹត្តិការណ៍",
-      "Retry execution logs": "ព្យាយាមផ្ទុកកំណត់ហេតុម្ដងទៀត",
-      "Unable to load execution logs.": "មិនអាចផ្ទុកកំណត់ហេតុប្រតិបត្តិការបានទេ។",
-      "Execution attempts": "ប្រវត្តិការព្យាយាមប្រតិបត្តិការ",
-      "Attempt #": "ការព្យាយាមលើកទី",
-      "Started:": "ចាប់ផ្តើម៖",
-      "Finished:": "បញ្ចប់៖",
-      "Attempt error": "កំហុសក្នុងការព្យាយាម",
-      "Execution analytics": "ស្ថិតិប្រតិបត្តិការ",
-      "Execution analytics · Last": "ស្ថិតិប្រតិបត្តិការ · ចុងក្រោយ",
-      "Retries:": "ការព្យាយាមឡើងវិញ៖",
-      "Dry-run analytics only · Provider requests: 0 · Usage charged: No": "ស្ថិតិ Dry-run ប៉ុណ្ណោះ · សំណើ Provider៖ 0 · មិនមានការគិតថ្លៃ",
-      "Performance by project": "លទ្ធផលតាមគម្រោង",
-      "History period": "រយៈពេលប្រវត្តិ",
-      "Last 7 days": "7 ថ្ងៃចុងក្រោយ",
-      "Last 30 days": "30 ថ្ងៃចុងក្រោយ",
-      "Last 90 days": "90 ថ្ងៃចុងក្រោយ",
-      "Status": "ស្ថានភាព",
-      "All statuses": "គ្រប់ស្ថានភាព",
-      "Queued": "កំពុងរង់ចាំ",
-      "Running": "កំពុងដំណើរការ",
-      "Completed": "បានបញ្ចប់",
-      "Failed": "បរាជ័យ",
-      "Cancelled": "បានបោះបង់",
-      "All projects": "គ្រប់គម្រោង",
-      "Search project or workflow": "ស្វែងរកគម្រោង ឬ Workflow",
-      "Search history": "ស្វែងរកប្រវត្តិ",
-      "Apply filters": "អនុវត្តតម្រង",
-      "Clear": "សម្អាត",
-      "Execution trend": "និន្នាការ Execution",
-      "No history data for this period.": "មិនមានទិន្នន័យប្រវត្តិសម្រាប់រយៈពេលនេះទេ។",
-      "Completed · Failed (bar lengths use daily total)": "បានបញ្ចប់ · បរាជ័យ (ប្រវែងរបារផ្អែកលើចំនួនសរុបប្រចាំថ្ងៃ)",
-      "Daily execution trend chart": "ក្រាហ្វនិន្នាការ Execution ប្រចាំថ្ងៃ",
-      "Duration:": "រយៈពេល៖",
-      "Export CSV": "នាំចេញ CSV",
-      "Owner only · up to 1,000 rows": "Owner ប៉ុណ្ណោះ · រហូតដល់ 1,000 ជួរ",
-      "Filtered · latest 200": "បានត្រង · 200 ចុងក្រោយ",
-      "Period": "រយៈពេល",
-      "Event type": "ប្រភេទព្រឹត្តិការណ៍",
-      "e.g. member.create": "ឧ. member.create",
-      "Outcome": "លទ្ធផល",
-      "All outcomes": "គ្រប់លទ្ធផល",
-      "Success": "ជោគជ័យ",
-      "Failure": "បរាជ័យ",
-      "Denied": "ត្រូវបានបដិសេធ",
-      "Search": "ស្វែងរក",
-      "Search audit history": "ស្វែងរកប្រវត្តិសវនកម្ម",
-    },
-    zh: {
-      "Language":"语言","Secure workspace":"安全工作区",
-      "Autonomous software engineering platform":"自主软件工程平台","Build with an":"与","AI team.":"AI 团队一起构建。",
-      "A secure workspace for planning, building, testing, and deploying software with coordinated AI agents. Your projects, credentials, and approvals stay under your control.":"使用协同 AI 代理规划、构建、测试和部署软件的安全工作区。项目、凭据和审批均由您掌控。",
-      "Owner access":"所有者访问","Sign in to your workspace":"登录工作区","Use your Owner username and password.":"使用所有者用户名和密码。",
-      "Username":"用户名","Password":"密码","Sign in":"登录","First-time setup":"首次设置",
-      "Create the first Owner":"创建首位所有者","Owner bootstrap can only be completed once, using the private Worker secret.":"只能使用私有 Worker 密钥完成一次所有者初始化。",
-      "Private bootstrap key":"私有初始化密钥","Owner username":"所有者用户名","Display name":"显示名称",
-      "Strong password (12–128 characters)":"强密码（12–128 个字符）","Workspace name":"工作区名称",
-      "Create Owner workspace":"创建所有者工作区","Owner control center":"所有者控制中心","Welcome":"欢迎",
-      "Sign out":"退出登录","Workspace modules":"工作区模块","AI Provider Center":"AI 提供商中心",
-      "Manage supported AI providers and encrypted credentials. No provider calls run until you choose a model and approve usage.":"管理受支持的 AI 提供商和加密凭据。选择模型并批准使用前，不会调用任何提供商。",
-      "Open Provider Center":"打开提供商中心","Projects & Code":"项目与代码",
-      "Create workspaces, link repositories, and track tasks, artifacts, and workflow runs.":"创建工作区、关联代码仓库并跟踪任务、产物和工作流运行。",
-      "Open Projects":"打开项目","Agent Departments":"代理部门",
-      "Manage organization-scoped agent profiles across research, architecture, coding, QA, security, and deployment. Profiles do not execute AI.":"管理组织范围内的研究、架构、编码、质量保证、安全和部署代理配置。配置本身不会执行 AI。",
-      "Open Agent Departments":"打开代理部门","Autonomous Workflows":"自动化工作流",
-      "Design task plans, assign agents, and require Owner approval before any future execution.":"设计任务计划、分配代理，并要求所有后续执行都经过所有者批准。",
-      "Open Workflows":"打开工作流","Security & Access":"安全与访问",
-      "Manage organization members, account roles, active sessions, and audit history with server-side permission checks.":"通过服务器端权限检查管理组织成员、账户角色、活动会话和审计记录。",
-      "Open Security Center":"打开安全中心","Usage & Budget":"用量与预算",
-      "Set default-deny AI execution, approvals, and monthly/daily spending limits.":"设置默认禁止 AI 执行、审批和每日/月度支出限额。",
-      "Open Usage & Budget":"打开用量与预算","Back":"返回","Save a provider key":"保存提供商密钥",
-      "Provider":"提供商","Credential label":"凭据标签","API key":"API 密钥","Encrypt and save key":"加密并保存密钥",
-      "Your projects":"您的项目","Create a project":"创建项目","Project name":"项目名称","Description":"描述",
-      "Project type":"项目类型","Default language":"默认语言","Create project":"创建项目",
-      "Your agent team":"您的代理团队","Create an agent profile":"创建代理配置","Agent name":"代理名称",
-      "Department":"部门","Role description":"角色描述","Create agent profile":"创建代理配置",
-      "Workflow plans":"工作流计划","Create a workflow plan":"创建工作流计划","Workflow name":"工作流名称",
-      "Add step":"添加步骤","Submit for approval":"提交审批","Security & Access Center":"安全与访问中心",
-      "Workspace members":"工作区成员","Create workspace member":"创建工作区成员","Temporary password":"临时密码",
-      "Workspace role":"工作区角色","Create member":"创建成员","Active sessions":"活动会话","Audit history":"审计历史",
-      "AI Execution Policy":"AI 执行策略","Allow AI execution":"允许 AI 执行","Allow paid models":"允许付费模型",
-      "Require Owner approval":"需要所有者批准","Save AI policy":"保存 AI 策略","Monthly usage":"月度用量",
-      "Daily usage":"每日用量","Foundation + Provider Center · Production authentication and provider credential storage.":"基础功能 + 提供商中心 · 生产环境身份验证和提供商凭据存储。"
-,
-      "AI Development Ecosystem": "AI 开发生态系统",
-      "AI Control Center": "AI 控制中心",
-      "One place to manage providers, agents, projects, and execution policies.": "集中管理提供商、代理、项目和执行策略。",
-      "Coordinated tasks with checkpoints, retries, and traceable results.": "通过检查点、重试和可追踪结果协调任务。",
-      "Secure by design": "安全优先设计",
-      "Isolated execution, least-privilege permissions, and auditable actions.": "隔离执行、最小权限和可审计操作。",
-      "Phase 2 · Provider Center": "阶段 2 · 提供商中心",
-      "Store provider credentials encrypted inside your workspace. Keys are never returned to the browser after saving and are not tested or used automatically.": "在工作区内加密保存提供商凭据。保存后密钥不会返回浏览器，也不会自动测试或使用。",
-      "Supported providers": "支持的提供商",
-      "Saved credentials": "已保存的凭据",
-      "Custom HTTPS endpoint": "自定义 HTTPS 端点",
-      "Keys are encrypted with AES-256-GCM before being stored in D1. No model requests are made when saving.": "密钥在存入 D1 前使用 AES-256-GCM 加密。保存时不会发送模型请求。",
-      "Workspace · Projects & Code": "工作区 · 项目与代码",
-      "Organize projects and repository links. Project records are private to your organization by default.": "整理项目和代码仓库链接。项目记录默认仅对您的组织可见。",
-      "0 projects": "0 个项目",
-      "Website": "网站",
-      "API / Backend": "API / 后端",
-      "Mobile app": "移动应用",
-      "Desktop app": "桌面应用",
-      "AI agent": "AI 代理",
-      "Automation": "自动化",
-      "Other": "其他",
-      "Khmer": "高棉语",
-      "Chinese": "中文",
-      "Repository URL (optional)": "代码仓库 URL（可选）",
-      "Default branch": "默认分支",
-      "Visibility": "可见性",
-      "Private · organization only": "私有 · 仅组织内可见",
-      "No repository is cloned and no external GitHub API is called when creating a project.": "创建项目时不会克隆仓库，也不会调用外部 GitHub API。",
-      "Teams · Agent Departments": "团队 · 代理部门",
-      "Create and organize agent profiles for your organization. These are configuration records only; no AI model is called and no task is executed.": "为组织创建和管理代理配置。这些仅是配置记录，不会调用 AI 模型或执行任务。",
-      "0 agents": "0 个代理",
-      "New profiles start idle. Activation only changes profile status; it does not run an AI model.": "新配置默认处于空闲状态。启用只会更改配置状态，不会运行 AI 模型。",
-      "Automation · Approval-first": "自动化 · 审批优先",
-      "Design task sequences, assign your agents, and submit the plan for Owner approval. Approval records the decision only; it never starts AI execution.": "设计任务序列、分配代理并提交计划供所有者审批。审批仅记录决定，不会启动 AI 执行。",
-      "0 workflows": "0 个工作流",
-      "Each step creates a pending task. Optional agent assignment is restricted to your organization. Nothing is queued or executed.": "每个步骤都会创建待处理任务。可选的代理分配仅限于您的组织。不会排队或执行任何操作。",
-      "Governance · Security & Access": "治理 · 安全与访问",
-      "Manage members and revoke sessions. Role changes are enforced by the API; at least one active Owner must remain.": "管理成员并撤销会话。角色变更由 API 强制执行；必须至少保留一名活跃所有者。",
-      "0 members": "0 位成员",
-      "At least 12 characters. Share it securely with the new member.": "至少 12 个字符。请安全地与新成员分享。",
-      "Developer": "开发者",
-      "Viewer": "查看者",
-      "Admin · Owner only": "管理员 · 仅所有者可用",
-      "Owner · Owner only": "所有者 · 仅所有者可用",
-      "Usernames are unique across the platform. Admins can create Developer and Viewer accounts only.": "用户名在整个平台中必须唯一。管理员只能创建开发者和查看者账户。",
-      "Latest 100": "最近 100 条",
-      "Safety · Usage & Budget": "安全 · 用量与预算",
-      "AI execution and paid models are disabled by default. Saving a policy does not call any provider or spend credits.": "AI 执行和付费模型默认禁用。保存策略不会调用提供商或消耗额度。",
-      "Remaining: $0.00": "剩余：$0.00",
-      "Disabled by default. Required before any agent can call a model.": "默认禁用。任何代理调用模型前都必须启用。",
-      "Requires AI execution and non-zero daily and monthly budgets.": "需要启用 AI 执行，并设置非零的每日和每月预算。",
-      "Keep approval checkpoints before autonomous execution.": "在自主执行前保留审批检查点。",
-      "Monthly budget (USD)": "每月预算（USD）",
-      "Daily budget (USD)": "每日预算（USD）",
-      "Max concurrent runs": "最大并发运行数",
-      "Max tokens per request": "每个请求的最大 Token 数",
-      "Request failed": "请求失败",
-      "Signing in…": "正在登录…",
-      "Creating the first Owner account…": "正在创建首个所有者账户…",
-      "Cannot reach the authentication service.": "无法连接身份验证服务。",
-      "No active sessions.": "没有活动会话。",
-      "No audit events recorded yet.": "尚无审计事件记录。",
-      "Loading members, sessions, and audit history…": "正在加载成员、会话和审计记录…",
-      "Security controls loaded. Changes are checked again by the server.": "安全控制已加载。服务器会再次验证所有更改。",
-      "Creating workspace member…": "正在创建工作区成员…",
-      "Member created. Share the temporary password securely.": "成员已创建。请安全地分享临时密码。",
-      "Free-first · binding required": "优先免费 · 需要绑定",
-      "Credential saved · not verified": "凭据已保存 · 尚未验证",
-      "Not connected": "未连接",
-      "No API key required": "无需 API 密钥",
-      "Key saved": "密钥已保存",
-      "Remove": "移除",
-      "Remove this saved provider credential?": "确定移除此提供商凭据吗？",
-      "Credential removed.": "凭据已移除。",
-      "This provider requires its public HTTPS endpoint. Keys are encrypted with AES-256-GCM before storage; no model request is made.": "此提供商需要其公共 HTTPS 端点。密钥在存储前使用 AES-256-GCM 加密；不会发送模型请求。",
-      "Keys are encrypted with AES-256-GCM before storage. Saving a key does not call the provider or incur model usage.": "密钥在存储前使用 AES-256-GCM 加密。保存密钥不会调用提供商或产生模型用量。",
-      "Provider registry loaded. No AI calls have been made.": "提供商列表已加载。尚未进行任何 AI 调用。",
-      "Encrypting and saving credential…": "正在加密并保存凭据…",
-      "Credential saved encrypted. Provider connection has not been tested.": "凭据已加密保存。尚未测试提供商连接。",
-      "No projects yet. Create your first workspace to start organizing code and tasks.": "尚无项目。创建您的第一个工作区以开始整理代码和任务。",
-      "No description provided.": "未提供描述。",
-      "Project archived. Its data has been retained.": "项目已归档。其数据已保留。",
-      "Read-only: your role cannot create or update projects.": "只读：您的角色无权创建或更新项目。",
-      "Loading projects…": "正在加载项目…",
-      "Projects are isolated to your organization.": "项目按您的组织隔离。",
-      "Creating project…": "正在创建项目…",
-      "Project created. No repository was cloned and no external API was called.": "项目已创建。未克隆代码仓库，也未调用外部 API。",
-      "Read-only: only the Owner can change AI execution and budget policy.": "只读：只有所有者可以更改 AI 执行和预算策略。",
-      "Loading usage policy…": "正在加载用量策略…",
-      "AI execution remains disabled until the Owner explicitly enables it.": "在所有者明确启用之前，AI 执行将保持禁用。",
-      "Saving policy…": "正在保存策略…",
-      "AI execution policy saved. No provider was called.": "AI 执行策略已保存。未调用任何提供商。",
-      "No agent profiles yet. Create your first profile to define your AI team's departments.": "尚无代理配置。创建第一个配置以定义 AI 团队部门。",
-      "No role description provided.": "未提供角色描述。",
-      "Agent profile updated. No AI execution was started.": "代理配置已更新。未启动 AI 执行。",
-      "Read-only: only Owner or Admin can create or update agent profiles.": "只读：只有所有者或管理员可以创建或更新代理配置。",
-      "Loading agent profiles…": "正在加载代理配置…",
-      "Organization-scoped agent registry loaded. Profiles are idle configuration; no model has been called.": "组织范围内的代理列表已加载。配置仅处于空闲状态，未调用任何模型。",
-      "Creating agent profile…": "正在创建代理配置…",
-      "Agent profile created. No AI model was called and no task was run.": "代理配置已创建。未调用 AI 模型，也未运行任务。",
-      "Optional details and acceptance criteria": "可选详情和验收标准",
-      "No workflow plans yet. Create a plan and submit it for Owner approval.": "尚无工作流计划。创建计划并提交给所有者审批。",
-      "No additional instructions.": "没有其他说明。",
-      "Read-only: your role cannot create workflow plans.": "只读：您的角色无权创建工作流计划。",
-      "Loading workflow plans…": "正在加载工作流计划…",
-      "Plans are approval-gated. Approval does not start AI or execute tasks.": "计划受审批控制。审批不会启动 AI 或执行任务。",
-      "A workflow can contain at most 12 steps.": "一个工作流最多可包含 12 个步骤。",
-      "Workflow submitted for Owner approval. Tasks are pending and no AI execution was started.": "工作流已提交给所有者审批。任务处于待处理状态，未启动 AI 执行。",
-      "Role updated.": "角色已更新。",
-      "Member status updated. Non-active accounts have all sessions revoked.": "成员状态已更新。非活动账户的所有会话均已撤销。",
-      "Loading workspace security…": "正在加载工作区安全信息…",
-      "Workspace access controls loaded.": "工作区访问控制已加载。",
-      "Share the temporary password securely; it is not shown again.": "请安全地分享临时密码；该密码不会再次显示。"
-,
-      "English": "英语",
-      "Research": "研究",
-      "Architecture": "架构",
-      "Coding": "编码",
-      "Quality Assurance": "质量保证",
-      "Security": "安全",
-      "Deployment": "部署",
-      "Product": "产品",
-      "Documentation": "文档",
-      "Project": "项目",
-      "Steps": "步骤",
-      "Owner setup is locked until the account owner configures the OWNER_BOOTSTRAP_KEY Worker secret. No default password or public setup key is provided.": "所有者初始化已锁定，直到账户所有者配置 OWNER_BOOTSTRAP_KEY Worker 密钥。系统不提供默认密码或公开初始化密钥。",
-      "Member permissions updated.": "成员权限已更新。"
-,
-      "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "安全默认设置：AI 执行关闭、付费模型关闭、审批开启、预算为 $0。未来的代理运行时将在调用提供商前强制执行预算策略。",
-      "Docs": "文档",
-      "No repository linked": "尚未关联代码仓库",
-      "Archive": "归档",
-      "Update": "更新",
-      "Step": "步骤",
-      "Task title": "任务标题",
-      "Describe the task": "描述任务",
-      "Task instructions": "任务说明",
-      "Assign agent (optional)": "分配代理（可选）",
-      "Unassigned": "未分配",
-      "View steps": "查看步骤",
-      "Hide steps": "隐藏步骤",
-      "Revoke sessions": "撤销会话",
-      "Save": "保存",
-      "Approve plan": "批准计划",
-      "Reject": "拒绝",
-      "The bootstrap key is never stored in the browser after submission. This setup closes automatically after the first Owner is created.": "提交后，初始化密钥不会保存在浏览器中。创建首位所有者后，此设置页面将自动关闭。",
-      "Loading providers…": "正在加载提供商…",
-      "No provider keys saved yet.": "尚未保存任何提供商密钥。",
-      "Select interface language": "选择界面语言",
-      "Describe this agent's responsibilities and boundaries.": "描述此代理的职责和边界。",
-      "e.g. Website release checklist": "例如：网站发布检查清单",
-      "Platform foundation": "平台基础",
-      "Execution queue": "执行队列",
-      "0 jobs": "0 个任务",
-      "Dry-run preview only: tasks are not actually executed and no provider is called.": "仅为试运行预览：不会实际执行任务，也不会调用任何服务提供商。",
-      "No execution jobs yet.": "暂无执行任务。",
-      "Queue dry-run": "加入试运行队列",
-      "Run dry-run": "运行试预览",
-      "Cancel job": "取消任务",
-      "Retry failed job": "重试失败任务",
-      "Retry this failed execution job?": "确定重试此失败的执行任务吗？",
-      "Execution retry queued.": "执行重试已加入队列。",
-      "Execution retry queued. Attempt": "执行重试已加入队列。第",
-      "Dry-run completed. No AI provider was called and no usage was charged.": "试运行预览已完成。未调用 AI 服务提供商，也未产生用量费用。",
-      "Dry-run preview only. Tasks are not actually executed.": "仅为试运行预览，不会实际执行任务。",
-      "Execution queued in dry-run mode. No provider was called.": "任务已加入试运行队列。未调用服务提供商。",
-      "Execution job cancelled.": "执行任务已取消。",
-      "Cancel this queued execution job?": "确定取消此排队中的执行任务吗？",
-      "Check readiness": "检查执行准备情况",
-      "Owner-only preflight checks approval, provider connection, model catalog, budget and concurrency. Live execution remains disabled.": "仅限所有者进行预检：检查审批、服务提供商连接、模型目录、预算和并发限制。实时执行仍处于关闭状态。",
-      "Execution job is queued and available for review.": "执行任务正在排队，可供审核。",
-      "Execution job is not in the queued state.": "执行任务当前不处于排队状态。",
-      "Workflow is queued and ready for orchestration review.": "工作流正在排队，可供编排审核。",
-      "Workflow is not in the queued state.": "工作流当前不处于排队状态。",
-      "At least one verified credential belongs to an available provider.": "至少有一个已验证凭据属于可用的服务提供商。",
-      "No verified credential for an available provider was found.": "未找到属于可用服务提供商的已验证凭据。",
-      "Enabled models from available providers are listed.": "目录中存在来自可用服务提供商的已启用模型。",
-      "No enabled model from an available provider is listed.": "目录中没有来自可用服务提供商的已启用模型。",
-      "Preflight is informational only. Live execution remains disabled; no provider was called.": "预检仅提供信息。实时执行仍处于关闭状态，未调用任何服务提供商。",
-      "Only the Owner can queue or run dry-run jobs. No AI provider is called.": "只有所有者可以将任务加入队列或运行试预览。不会调用 AI 服务提供商。",
-      "View execution logs": "查看执行日志",
-      "Hide execution logs": "隐藏执行日志",
-      "Loading execution logs…": "正在加载执行日志…",
-      "Loading logs…": "正在加载日志…",
-      "No execution events have been recorded yet.": "尚未记录执行事件。",
-      "Event metadata": "事件元数据",
-      "Retry execution logs": "重试加载执行日志",
-      "Unable to load execution logs.": "无法加载执行日志。",
-      "Execution attempts": "执行尝试记录",
-      "Attempt #": "第",
-      "Started:": "开始：",
-      "Finished:": "结束：",
-      "Attempt error": "尝试错误",
-      "Execution analytics": "执行分析",
-      "Execution analytics · Last": "执行分析 · 最近",
-      "Retries:": "重试：",
-      "Dry-run analytics only · Provider requests: 0 · Usage charged: No": "仅 Dry-run 分析 · Provider 请求：0 · 未产生费用",
-      "Performance by project": "按项目查看表现",
-      "History period": "历史时间范围",
-      "Last 7 days": "最近 7 天",
-      "Last 30 days": "最近 30 天",
-      "Last 90 days": "最近 90 天",
-      "Status": "状态",
-      "All statuses": "所有状态",
-      "Queued": "排队中",
-      "Running": "运行中",
-      "Completed": "已完成",
-      "Failed": "失败",
-      "Cancelled": "已取消",
-      "All projects": "所有项目",
-      "Search project or workflow": "搜索项目或工作流",
-      "Search history": "搜索历史",
-      "Apply filters": "应用筛选",
-      "Clear": "清除",
-      "Execution trend": "执行趋势",
-      "No history data for this period.": "此时间范围内没有历史数据。",
-      "Completed · Failed (bar lengths use daily total)": "已完成 · 失败（条形长度按每日总数显示）",
-      "Daily execution trend chart": "每日执行趋势图",
-      "Duration:": "耗时：",
-      "Export CSV": "导出 CSV",
-      "Owner only · up to 1,000 rows": "仅所有者 · 最多 1,000 行",
-      "Filtered · latest 200": "已筛选 · 最近 200 条",
-      "Period": "时间范围",
-      "Event type": "事件类型",
-      "e.g. member.create": "例如 member.create",
-      "Outcome": "结果",
-      "All outcomes": "所有结果",
-      "Success": "成功",
-      "Failure": "失败",
-      "Denied": "已拒绝",
-      "Search": "搜索",
-      "Search audit history": "搜索审计记录",
-    }
-  };
-  const supported = new Set(["en","km","zh"]);
-  const storageKey = "aide.interface-language.v1";
-  const normalize = value => String(value || "").trim().replace(/\s+/g," ");
-  let current = "en";
-  function translateText(text) {
-    const key = normalize(text);
-    const exact = dictionaries[current]?.[key];
-    if (exact !== undefined) return exact;
-    if (current === "en") return text;
-    const patterns = [
-      [/^Welcome, (.+)$/, name => current === "km" ? `សូមស្វាគមន៍, ${name}` : `欢迎，${name}`],
-      [/^(\d+) member(s?)$/, (count, plural) => current === "km" ? `${count} សមាជិក` : `${count} 位成员`],
-      [/^(\d+) project(s?)$/, (count, plural) => current === "km" ? `${count} គម្រោង` : `${count} 个项目`],
-      [/^(\d+) agent(s?)$/, (count, plural) => current === "km" ? `${count} Agent` : `${count} 个代理`],
-      [/^(\d+) workflow(s?)$/, (count, plural) => current === "km" ? `${count} Workflow` : `${count} 个工作流`],
-      [/^(\d+) job(s?)$/, count => current === "km" ? `${count} ការងារ` : `${count} 个任务`],
-      [/^@(.+) · (\d+) active session\(s\)$/, (name, count) => current === "km" ? `@${name} · ${count} Session សកម្ម` : `@${name} · ${count} 个活动会话`],
-      [/^Revoke all sessions for @(.+)\?$/, name => current === "km" ? `ដក Session ទាំងអស់របស់ @${name} ឬ?` : `撤销 @${name} 的所有会话？`],
-      [/^(\d+) session\(s\) revoked\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
-      [/^Remaining: (.+)$/, amount => current === "km" ? `នៅសល់៖ ${amount}` : `剩余：${amount}`],
-      [/^Archive project “(.+)”? Its tasks and artifacts will be retained\.$/, name => current === "km" ? `ដាក់គម្រោង “${name}” ក្នុងបណ្ណសារ? Tasks និង Artifacts របស់វានឹងត្រូវបានរក្សាទុក។` : `归档项目“${name}”？其任务和产物将保留。`],
-      [/^Reject this workflow plan\? Its pending tasks will be cancelled\.$/, () => current === "km" ? `បដិសេធ Workflow Plan នេះ? Tasks ដែលកំពុងរង់ចាំនឹងត្រូវបានបោះបង់។` : `拒绝此工作流计划？其待处理任务将被取消。`],
-      [/^Revoke every active session for @(.+)$/, name => current === "km" ? `ដក Session សកម្មទាំងអស់របស់ @${name}` : `撤销 @${name} 的所有活动会话`],
-      [/^(\d+) session\(s\)\.$/, count => current === "km" ? `Session ចំនួន ${count}។` : `${count} 个会话。`],
-      [/^Created (.+) · Expires (.+)$/, (name, expires) => current === "km" ? `បង្កើត ${name} · ផុតកំណត់ ${expires}` : `创建于 ${name} · 到期 ${expires}`],
-      [/^Created (.+) · started (.+) · expires (.+)$/, (name, started, expires) => current === "km" ? `បង្កើត ${name} · ចាប់ផ្តើម ${started} · ផុតកំណត់ ${expires}` : `创建于 ${name} · 开始于 ${started} · 到期 ${expires}`],
-      [/^(.+) · stored encrypted, not verified$/, name => current === "km" ? `${name} · បានអ៊ិនគ្រីបរក្សាទុក មិនទាន់ផ្ទៀងផ្ទាត់` : `${name} · 已加密保存，尚未验证`],
-      [/^(.+)\. No AI execution was started\.$/, message => current === "km" ? `${message}។ មិនមាន AI Execution ត្រូវបានចាប់ផ្តើមទេ។` : `${message}。未启动 AI 执行。`],
-      [/^Created @(.+)\. Share the temporary password securely; it is not shown again\.$/, name => current === "km" ? `បានបង្កើត @${name}។ សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនបង្ហាញម្តងទៀតទេ។` : `已创建 @${name}。请安全地分享临时密码；该密码不会再次显示。`],
-      [/^Revoked (\d+) session\(s\)\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
-      [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`],
-      [/^Step (\d+)$/, number => current === "km" ? `ជំហាន ${number}` : `步骤 ${number}`],
-      [/^Attempt #(\d+)$/, number => current === "km" ? `ការព្យាយាមលើកទី ${number}` : `第 ${number} 次尝试`],
-      [/^Duration: (.+)$/, duration => current === "km" ? `រយៈពេល៖ ${duration}` : `耗时：${duration}`],
-      [/^Started: (.+) · Finished: (.+)$/, (started, finished) => current === "km" ? `ចាប់ផ្តើម៖ ${started} · បញ្ចប់៖ ${finished}` : `开始：${started} · 结束：${finished}`],
-      [/^Queue: (\d+) queued · (\d+) running · (\d+) retry waiting · (\d+) retries due · (\d+) expired leases$/, (queued, running, waiting, due, expired) => current === "km" ? `ជួរ៖ ${queued} កំពុងរង់ចាំ · ${running} កំពុងដំណើរការ · ${waiting} រង់ចាំ Retry · ${due} Retry ដល់ពេល · ${expired} Lease ផុតកំណត់` : `队列：${queued} 个排队 · ${running} 个运行中 · ${waiting} 个等待重试 · ${due} 个待重试 · ${expired} 个租约已过期`],
-      [/^Oldest queued job: (.+)$/, age => current === "km" ? `ការងារដែលរង់ចាំយូរបំផុត៖ ${age}` : `排队最久的任务：${age}`],
-      [/^(queued|running|started|succeeded|failed|cancelled|completed)$/, status => {
-        const labels = current === "km"
-          ? { queued: "កំពុងរង់ចាំ", running: "កំពុងដំណើរការ", started: "កំពុងចាប់ផ្តើម", succeeded: "ជោគជ័យ", failed: "បរាជ័យ", cancelled: "បានបោះបង់", completed: "បានបញ្ចប់" }
-          : { queued: "排队中", running: "运行中", started: "已开始", succeeded: "成功", failed: "失败", cancelled: "已取消", completed: "已完成" };
-        return labels[status];
-      }],
-      [/^Execution analytics · Last (\d+) days$/, days => current === "km" ? `ស្ថិតិ Execution · ${days} ថ្ងៃចុងក្រោយ` : `执行分析 · 最近 ${days} 天`],
-      [/^(\d+) jobs · (\d+) completed · (\d+) failed · (\d+)% completion rate · Avg duration (\d+) ms$/, (total, completed, failed, rate, duration) => current === "km" ? `${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed} · អត្រាបញ្ចប់ ${rate}% · រយៈពេលមធ្យម ${duration} ms` : `${total} 个任务 · 已完成 ${completed} · 失败 ${failed} · 完成率 ${rate}% · 平均耗时 ${duration} ms`],
-      [/^Retries: (\d+) successful \/ (\d+) attempts(?: · (\d+)% success)?$/, (succeeded, total, rate) => current === "km" ? `Retry ជោគជ័យ ${succeeded} / ${total} ដង${rate ? ` · ជោគជ័យ ${rate}%` : ""}` : `重试成功 ${succeeded} / ${total} 次${rate ? ` · 成功率 ${rate}%` : ""}`],
-      [/^Dry-run analytics only · Provider requests: 0 · Usage charged: No$/, () => current === "km" ? "ស្ថិតិ Dry-run ប៉ុណ្ណោះ · ការហៅ Provider៖ 0 · មិនគិតថ្លៃ" : "仅 Dry-run 分析 · Provider 请求：0 · 未产生费用"],
-      [/^Performance by project$/, () => current === "km" ? "លទ្ធផលតាមគម្រោង" : "按项目查看表现"],
-      [/^(.+) · (\d+) jobs · (\d+) completed · (\d+) failed$/, (name, total, completed, failed) => current === "km" ? `${name} · ${total} ការងារ · បានបញ្ចប់ ${completed} · បរាជ័យ ${failed}` : `${name} · ${total} 个任务 · 已完成 ${completed} · 失败 ${failed}`],
-    ];
-    for (const [pattern, render] of patterns) {
-      const match = key.match(pattern);
-      if (match) return render(...match.slice(1));
-    }
-    return text;
-  }
-  function translateTree(root) {
-    if (!root) return;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    for (const node of nodes) {
-      const original = node.__aideOriginalText ?? node.nodeValue;
-      if (node.__aideOriginalText === undefined) node.__aideOriginalText = original;
-      const leading = original.match(/^\s*/)?.[0] || "";
-      const trailing = original.match(/\s*$/)?.[0] || "";
-      const core = original.trim();
-      node.nodeValue = core ? leading + translateText(core) + trailing : original;
-    }
-    root.querySelectorAll?.("[placeholder]").forEach(el => {
-      if (el.dataset.aideOriginalPlaceholder === undefined) el.dataset.aideOriginalPlaceholder = el.getAttribute("placeholder");
-      const original = el.dataset.aideOriginalPlaceholder;
-      el.setAttribute("placeholder", translateText(original));
-    });
-    root.querySelectorAll?.("[aria-label]").forEach(el => {
-      if (el.dataset.aideOriginalAria === undefined) el.dataset.aideOriginalAria = el.getAttribute("aria-label");
-      el.setAttribute("aria-label", translateText(el.dataset.aideOriginalAria));
-    });
-  }
-  function setLanguage(language) {
-    current = supported.has(language) ? language : "en";
-    document.documentElement.lang = current;
-    document.documentElement.dir = "ltr";
-    try { localStorage.setItem(storageKey,current); } catch (_) {}
-    const select = document.getElementById("language-select");
-    if (select && select.value !== current) select.value = current;
-    translateTree(document.body);
-    document.dispatchEvent(new CustomEvent("aide:languagechange",{detail:{language:current}}));
-  }
-  function initialize() {
-    let saved = "";
-    try { saved = localStorage.getItem(storageKey) || ""; } catch (_) {}
-    const browser = (navigator.languages?.[0] || navigator.language || "en").toLowerCase().split("-")[0];
-    setLanguage(supported.has(saved) ? saved : supported.has(browser) ? browser : "en");
-    const select = document.getElementById("language-select");
-    select?.addEventListener("change",() => setLanguage(select.value));
-    const observer = new MutationObserver(records => {
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node.nodeType === Node.TEXT_NODE) {
-            const original = node.nodeValue || "";
-            const lead = original.match(/^\s*/)?.[0] || "";
-            const trail = original.match(/\s*$/)?.[0] || "";
-            node.__aideOriginalText = original;
-            const core = original.trim();
-            if (core) node.nodeValue = lead + translateText(core) + trail;
-          } else if (node.nodeType === Node.ELEMENT_NODE) translateTree(node);
-        }
-      }
-    });
-    observer.observe(document.body,{childList:true,subtree:true});
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",initialize,{once:true});
-  else initialize();
-})();
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1020" />
+    <meta name="description" content="AI Development Ecosystem — autonomous multi-agent software engineering." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/styles.css" />
+    <title>AI Development Ecosystem</title>
+    <script src="/i18n.js" defer></script>
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header class="topbar">
+        <div class="brand"><div class="brand-mark">AI</div><span>Development Ecosystem</span></div>
+        <div class="topbar-tools"><label class="language-control" for="language-select"><span data-i18n="Language">Language</span><select id="language-select" aria-label="Select interface language"><option value="en">English</option><option value="km">ខ្មែរ</option><option value="zh">简体中文</option></select></label><div class="status"><span class="dot"></span><span id="system-status" data-i18n="Secure workspace">Secure workspace</span></div></div>
+      </header>
+
+      <section id="hero">
+        <div class="eyebrow">Autonomous software engineering platform</div>
+        <h1>Build with an<br/>AI team.</h1>
+        <p>A secure workspace for planning, building, testing, and deploying software with coordinated AI agents. Your projects, credentials, and approvals stay under your control.</p>
+      </section>
+
+      <section id="login-panel" class="panel hidden" aria-labelledby="login-title">
+        <div class="eyebrow">Owner access</div>
+        <h2 id="login-title">Sign in to your workspace</h2>
+        <p>Use your Owner username and password.</p>
+        <form id="login-form">
+          <div class="field"><label for="login-username">Username</label><input id="login-username" name="username" autocomplete="username" minlength="3" maxlength="32" required /></div>
+          <div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" required /></div>
+          <div class="actions"><button type="submit">Sign in</button></div>
+          <div id="auth-message" class="message" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section id="setup-panel" class="panel hidden" aria-labelledby="setup-title">
+        <div class="eyebrow">First-time setup</div>
+        <h2 id="setup-title">Create the first Owner</h2>
+        <p id="setup-note">Owner bootstrap can only be completed once, using the private Worker secret.</p>
+        <form id="setup-form">
+          <div class="field"><label for="bootstrap-key">Private bootstrap key</label><input id="bootstrap-key" type="password" autocomplete="off" required /></div>
+          <div class="auth-grid">
+            <div class="field"><label for="setup-username">Owner username</label><input id="setup-username" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" required /></div>
+            <div class="field"><label for="setup-display">Display name</label><input id="setup-display" maxlength="80" autocomplete="name" /></div>
+          </div>
+          <div class="field"><label for="setup-password">Strong password (12–128 characters)</label><input id="setup-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required /></div>
+          <div class="field"><label for="setup-organization">Workspace name</label><input id="setup-organization" maxlength="100" value="My Workspace" required /></div>
+          <div class="actions"><button type="submit">Create Owner workspace</button></div>
+          <div id="setup-message" class="message" role="status" aria-live="polite"></div>
+          <p class="hint">The bootstrap key is never stored in the browser after submission. This setup closes automatically after the first Owner is created.</p>
+        </form>
+      </section>
+
+      <section id="dashboard" class="hidden">
+        <div id="dashboard-home">
+        <div class="panel">
+          <div class="eyebrow">Owner control center</div>
+          <h2 id="welcome">Welcome</h2>
+          <p id="user-handle"></p>
+          <div class="actions"><button id="logout" class="secondary" type="button">Sign out</button></div>
+        </div>
+        <div class="grid" aria-label="Workspace modules">
+          <article><h3>AI Provider Center</h3><p>Manage supported AI providers and encrypted credentials. No provider calls run until you choose a model and approve usage.</p><div class="actions"><button id="open-providers" type="button">Open Provider Center</button></div></article>
+          <article><h3>Projects & Code</h3><p>Create workspaces, link repositories, and track tasks, artifacts, and workflow runs.</p><div class="actions"><button id="open-projects" type="button">Open Projects</button></div></article>
+          <article><h3>Agent Departments</h3><p>Manage organization-scoped agent profiles across research, architecture, coding, QA, security, and deployment. Profiles do not execute AI.</p><div class="actions"><button id="open-agents" type="button">Open Agent Departments</button></div></article>
+          <article><h3>Autonomous Workflows</h3><p>Design task plans, assign agents, and require Owner approval before any future execution.</p><div class="actions"><button id="open-workflows" type="button">Open Workflows</button></div></article>
+          <article><h3>Security & Access</h3><p>Manage organization members, account roles, active sessions, and audit history with server-side permission checks.</p><div class="actions"><button id="open-security" type="button">Open Security Center</button></div></article>
+          <article><h3>Usage & Budget</h3><p>Set default-deny AI execution, approvals, and monthly/daily spending limits.</p><div class="actions"><button id="open-usage" type="button">Open Usage & Budget</button></div></article>
+        </div>
+        <section id="provider-center" class="panel hidden" aria-labelledby="provider-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Phase 2 · Provider Center</div>
+              <h2 id="provider-center-title">AI Provider Center</h2>
+              <p>Store provider credentials encrypted inside your workspace. Keys are never returned to the browser after saving and are not tested or used automatically.</p>
+            </div>
+            <button id="provider-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="provider-message" class="message" role="status" aria-live="polite"></div>
+          <div class="provider-layout">
+            <div>
+              <h3>Supported providers</h3>
+              <div id="provider-list" class="provider-list"></div>
+              <h3 class="subheading">Saved credentials</h3>
+              <div id="credential-list" class="credential-list"></div>
+            </div>
+            <div class="provider-form-panel">
+              <h3>Save a provider key</h3>
+              <form id="provider-form">
+                <div class="field">
+                  <label for="provider-select">Provider</label>
+                  <select id="provider-select" required></select>
+                </div>
+                <div class="field">
+                  <label for="provider-label">Credential label</label>
+                  <input id="provider-label" maxlength="80" value="Primary" required />
+                </div>
+                <div class="field">
+                  <label for="provider-api-key">API key</label>
+                  <input id="provider-api-key" type="password" autocomplete="off" minlength="8" maxlength="4096" required />
+                </div>
+                <div id="provider-endpoint-field" class="field hidden">
+                  <label for="provider-api-base">Custom HTTPS endpoint</label>
+                  <input id="provider-api-base" type="url" inputmode="url" placeholder="https://your-resource.example.com" />
+                </div>
+                <p id="provider-form-note" class="hint">Keys are encrypted with AES-256-GCM before being stored in D1. No model requests are made when saving.</p>
+                <div class="actions"><button id="save-provider-key" type="submit">Encrypt and save key</button></div>
+              </form>
+            </div>
+          </div>
+        </section>
+        </div>
+        <section id="projects-center" class="panel hidden" aria-labelledby="projects-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Workspace · Projects & Code</div>
+              <h2 id="projects-center-title">Projects & Code</h2>
+              <p>Organize projects and repository links. Project records are private to your organization by default.</p>
+            </div>
+            <button id="projects-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="projects-message" class="message" role="status" aria-live="polite"></div>
+          <div class="project-layout">
+            <div class="project-list-panel">
+              <div class="section-heading"><h3>Your projects</h3><span id="project-count" class="hint">0 projects</span></div>
+              <div id="project-list" class="project-list"></div>
+            </div>
+            <div class="provider-form-panel">
+              <h3>Create a project</h3>
+              <form id="project-form">
+                <div class="field"><label for="project-name">Project name</label><input id="project-name" maxlength="100" required /></div>
+                <div class="field"><label for="project-description">Description</label><textarea id="project-description" rows="3" maxlength="2000"></textarea></div>
+                <div class="policy-grid">
+                  <div class="field"><label for="project-type">Project type</label><select id="project-type"><option value="website">Website</option><option value="api">API / Backend</option><option value="mobile_app">Mobile app</option><option value="desktop_app">Desktop app</option><option value="ai_agent">AI agent</option><option value="automation">Automation</option><option value="other">Other</option></select></div>
+                  <div class="field"><label for="project-language">Default language</label><select id="project-language"><option value="en">English</option><option value="km">Khmer</option><option value="zh">Chinese</option></select></div>
+                </div>
+                <div class="field"><label for="project-repository">Repository URL (optional)</label><input id="project-repository" type="url" inputmode="url" placeholder="https://github.com/owner/repository" /></div>
+                <div class="policy-grid">
+                  <div class="field"><label for="project-branch">Default branch</label><input id="project-branch" value="main" maxlength="120" required /></div>
+                  <div class="field"><label>Visibility</label><p class="hint">Private · organization only</p></div>
+                </div>
+                <p class="hint">No repository is cloned and no external GitHub API is called when creating a project.</p>
+                <div class="actions"><button id="create-project" type="submit">Create project</button></div>
+              </form>
+            </div>
+          </div>
+        </section>
+        <section id="agents-center" class="panel hidden" aria-labelledby="agents-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Teams · Agent Departments</div>
+              <h2 id="agents-center-title">Agent Departments</h2>
+              <p>Create and organize agent profiles for your organization. These are configuration records only; no AI model is called and no task is executed.</p>
+            </div>
+            <button id="agents-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="agents-message" class="message" role="status" aria-live="polite"></div>
+          <div class="agent-layout">
+            <div>
+              <div class="section-heading"><h3>Your agent team</h3><span id="agent-count" class="hint">0 agents</span></div>
+              <div id="agent-list" class="agent-list"></div>
+            </div>
+            <div class="provider-form-panel">
+              <h3>Create an agent profile</h3>
+              <form id="agent-form">
+                <div class="field"><label for="agent-name">Agent name</label><input id="agent-name" maxlength="80" required /></div>
+                <div class="field"><label for="agent-department">Department</label><select id="agent-department"><option value="research">Research</option><option value="architecture">Architecture</option><option value="coding">Coding</option><option value="qa">Quality Assurance</option><option value="security">Security</option><option value="deployment">Deployment</option><option value="product">Product</option><option value="documentation">Documentation</option></select></div>
+                <div class="field"><label for="agent-description">Role description</label><textarea id="agent-description" rows="4" maxlength="1000" placeholder="Describe this agent's responsibilities and boundaries."></textarea></div>
+                <p class="hint">New profiles start idle. Activation only changes profile status; it does not run an AI model.</p>
+                <div class="actions"><button id="create-agent" type="submit">Create agent profile</button></div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <section id="workflows-center" class="panel hidden" aria-labelledby="workflows-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Automation · Approval-first</div>
+              <h2 id="workflows-center-title">Autonomous Workflows</h2>
+              <p>Design task sequences, assign your agents, and submit the plan for Owner approval. Approval records the decision only; it never starts AI execution.</p>
+            </div>
+            <button id="workflows-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="workflows-message" class="message" role="status" aria-live="polite"></div>
+          <section aria-labelledby="execution-queue-title">
+            <div class="section-heading"><h3 id="execution-queue-title">Execution queue</h3><span id="execution-count" class="hint">0 jobs</span></div>
+            <p class="hint">Dry-run preview only: tasks are not actually executed and no provider is called.</p>
+            <p class="hint">Owner-only preflight checks approval, provider connection, model catalog, budget and concurrency. Live execution remains disabled.</p>
+            <form id="execution-filters" class="execution-filters" role="search">
+              <div class="field"><label for="execution-days">History period</label><select id="execution-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+              <div class="field"><label for="execution-status">Status</label><select id="execution-status"><option value="all">All statuses</option><option value="queued">Queued</option><option value="running">Running</option><option value="completed">Completed</option><option value="failed">Failed</option><option value="cancelled">Cancelled</option></select></div>
+              <div class="field"><label for="execution-project">Project</label><select id="execution-project"><option value="">All projects</option></select></div>
+              <div class="field execution-search-field"><label for="execution-search">Search project or workflow</label><input id="execution-search" type="search" maxlength="80" placeholder="Search history" autocomplete="off"></div>
+              <div class="execution-filter-actions"><button id="execution-filter-apply" type="submit" class="primary">Apply filters</button><button id="execution-filter-clear" type="button" class="secondary">Clear</button></div>
+            </form>
+            <div class="execution-export-actions"><button id="execution-export" class="secondary" type="button">Export CSV</button><span class="hint">Owner only · up to 1,000 rows</span></div>
+            <div id="execution-monitoring" aria-live="polite"></div>
+            <section id="execution-analytics" class="execution-analytics hidden" aria-label="Execution analytics"></section>
+            <div id="execution-list" class="workflow-list"></div>
+          </section>
+          <div class="workflow-layout">
+            <div>
+              <div class="section-heading"><h3>Workflow plans</h3><span id="workflow-count" class="hint">0 workflows</span></div>
+              <div id="workflow-list" class="workflow-list"></div>
+            </div>
+            <div class="provider-form-panel">
+              <h3>Create a workflow plan</h3>
+              <form id="workflow-form">
+                <div class="field"><label for="workflow-project">Project</label><select id="workflow-project" required></select></div>
+                <div class="field"><label for="workflow-name">Workflow name</label><input id="workflow-name" maxlength="100" placeholder="e.g. Website release checklist" required /></div>
+                <div class="section-heading"><h3>Steps</h3><button id="add-workflow-step" class="secondary small-button" type="button">Add step</button></div>
+                <div id="workflow-step-editor" class="workflow-step-editor"></div>
+                <p class="hint">Each step creates a pending task. Optional agent assignment is restricted to your organization. Nothing is queued or executed.</p>
+                <div class="actions"><button id="create-workflow" type="submit">Submit for approval</button></div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <section id="security-center" class="panel hidden" aria-labelledby="security-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Governance · Security & Access</div>
+              <h2 id="security-center-title">Security & Access Center</h2>
+              <p>Manage members and revoke sessions. Role changes are enforced by the API; at least one active Owner must remain.</p>
+            </div>
+            <button id="security-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="security-message" class="message" role="status" aria-live="polite"></div>
+          <div class="security-grid">
+            <div>
+              <div class="section-heading"><h3>Workspace members</h3><span id="security-member-count" class="hint">0 members</span></div>
+              <div id="security-members" class="security-list"></div>
+            </div>
+            <form id="security-member-form" class="provider-form-panel">
+              <h3>Create workspace member</h3>
+              <div class="field"><label for="security-username">Username</label><input id="security-username" minlength="3" maxlength="32" pattern="[a-zA-Z0-9_]{3,32}" autocomplete="off" required /></div>
+              <div class="field"><label for="security-display">Display name</label><input id="security-display" maxlength="80" /></div>
+              <div class="field"><label for="security-password">Temporary password</label><input id="security-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required /><small class="hint">At least 12 characters. Share it securely with the new member.</small></div>
+              <div class="field"><label for="security-role">Workspace role</label><select id="security-role"><option value="developer">Developer</option><option value="viewer">Viewer</option><option value="admin">Admin · Owner only</option><option value="owner">Owner · Owner only</option></select></div>
+              <p class="hint">Usernames are unique across the platform. Admins can create Developer and Viewer accounts only.</p>
+              <div class="actions"><button id="security-create-member" type="submit">Create member</button></div>
+            </form>
+          </div>
+          <div class="security-grid security-lower">
+            <section>
+              <div class="section-heading"><h3>Active sessions</h3><span class="hint">Latest 100</span></div>
+              <div id="security-sessions" class="security-list"></div>
+            </section>
+            <section>
+              <div class="section-heading"><h3>Audit history</h3><span class="hint">Filtered · latest 200</span></div>
+              <form id="audit-filters" class="audit-filters" role="search">
+                <div class="field"><label for="audit-days">Period</label><select id="audit-days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></div>
+                <div class="field"><label for="audit-action">Event type</label><input id="audit-action" maxlength="80" placeholder="e.g. member.create" autocomplete="off" /></div>
+                <div class="field"><label for="audit-outcome">Outcome</label><select id="audit-outcome"><option value="all">All outcomes</option><option value="success">Success</option><option value="failure">Failure</option><option value="denied">Denied</option></select></div>
+                <div class="field"><label for="audit-search">Search</label><input id="audit-search" type="search" maxlength="80" placeholder="Search audit history" autocomplete="off" /></div>
+                <div class="execution-filter-actions"><button type="submit" class="primary">Search</button><button id="audit-filter-clear" type="button" class="secondary">Clear</button></div>
+              </form>
+              <div id="security-audit" class="security-list" aria-live="polite"></div>
+            </section>
+          </div>
+        </section>
+        <section id="usage-center" class="panel hidden" aria-labelledby="usage-center-title">
+          <div class="provider-heading">
+            <div>
+              <div class="eyebrow">Safety · Usage & Budget</div>
+              <h2 id="usage-center-title">AI Execution Policy</h2>
+              <p>AI execution and paid models are disabled by default. Saving a policy does not call any provider or spend credits.</p>
+            </div>
+            <button id="usage-back" class="secondary" type="button">Back</button>
+          </div>
+          <div id="usage-message" class="message" role="status" aria-live="polite"></div>
+          <div class="usage-summary">
+            <div><span>Monthly usage</span><strong id="monthly-used">$0.00</strong><small id="monthly-remaining">Remaining: $0.00</small></div>
+            <div><span>Daily usage</span><strong id="daily-used">$0.00</strong><small id="daily-remaining">Remaining: $0.00</small></div>
+          </div>
+          <form id="usage-policy-form" class="provider-form-panel">
+            <div class="policy-switches">
+              <label class="policy-toggle"><input id="allow-ai-execution" type="checkbox" /> <span><strong>Allow AI execution</strong><small>Disabled by default. Required before any agent can call a model.</small></span></label>
+              <label class="policy-toggle"><input id="allow-paid-models" type="checkbox" /> <span><strong>Allow paid models</strong><small>Requires AI execution and non-zero daily and monthly budgets.</small></span></label>
+              <label class="policy-toggle"><input id="require-approval" type="checkbox" /> <span><strong>Require Owner approval</strong><small>Keep approval checkpoints before autonomous execution.</small></span></label>
+            </div>
+            <div class="policy-grid">
+              <div class="field"><label for="monthly-budget">Monthly budget (USD)</label><input id="monthly-budget" type="number" min="0" max="10000" step="0.01" required /></div>
+              <div class="field"><label for="daily-budget">Daily budget (USD)</label><input id="daily-budget" type="number" min="0" max="1000" step="0.01" required /></div>
+              <div class="field"><label for="max-concurrent-runs">Max concurrent runs</label><input id="max-concurrent-runs" type="number" min="1" max="10" step="1" required /></div>
+              <div class="field"><label for="max-tokens-per-request">Max tokens per request</label><input id="max-tokens-per-request" type="number" min="256" max="32768" step="1" required /></div>
+            </div>
+            <p class="hint">Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.</p>
+            <div class="actions"><button id="save-usage-policy" type="submit">Save AI policy</button></div>
+          </form>
+        </section>
+      </section>
+
+      <section id="foundation" class="grid" aria-label="Platform foundation">
+        <article><h3>AI Control Center</h3><p>One place to manage providers, agents, projects, and execution policies.</p></article>
+        <article><h3>Autonomous Workflows</h3><p>Coordinated tasks with checkpoints, retries, and traceable results.</p></article>
+        <article><h3>Secure by design</h3><p>Isolated execution, least-privilege permissions, and auditable actions.</p></article>
+      </section>
+      <div class="foot">Foundation + Provider Center · Production authentication and provider credential storage.</div>
+    </main>
+  </body>
+</html>

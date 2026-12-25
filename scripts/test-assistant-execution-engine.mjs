@@ -71,6 +71,7 @@ assert.equal(firstContext.providerCallAllowed, false);
 assert.match(firstContext.trustBoundary, /untrusted reference data/);
 assert.throws(() => buildAssistantTaskContext(original, original.tasks[1].taskId), /dependency tasks must succeed/);
 assert.throws(() => buildAssistantTaskContext(state, "missing-task"), /does not exist/);
-assert.throws(() => buildAssistantTaskContext(state, state.tasks[1].taskId, 1000), /size limit/);
+const oversizedState = { ...state, tasks: state.tasks.map((task, index) => index === 0 ? { ...task, result: "x".repeat(1500) } : task) };
+assert.throws(() => buildAssistantTaskContext(oversizedState, state.tasks[1].taskId, 1000), /size limit/);
 
 console.log("✓ Execution state machine enforces approval, free-model allowlist, dependency context handoff, and result aggregation.");

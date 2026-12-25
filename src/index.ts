@@ -753,7 +753,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     return json({ executions: result.results || [] });
   }
 
-  const preflightMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/preflight$/i);
+  const preflightMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/preflight$/i);
   if (preflightMatch && request.method === "GET") {
     if (user.role !== "owner") return json({ error: "Owner permission required to inspect execution readiness." }, 403);
     const job = await env.DB.prepare(

@@ -958,6 +958,69 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     return json({ executions: result.results || [], filters: { days, status, projectId, q: search } });
   }
 
+  const detailExportMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/export$/i);
+  if (detailExportMatch && request.method === "GET") {
+    if (user.role !== "owner") return json({ error: "Owner permission required to export execution details." }, 403);
+    const job = await env.DB.prepare(
+      `SELECT j.id, j.project_id, j.workflow_run_id, j.status, j.execution_mode,
+              j.attempt_count, j.retry_count, j.max_attempts, j.timeout_seconds,
+              j.next_retry_at, j.lease_expires_at, j.created_at, j.started_at, j.finished_at,
+              p.name AS project_name, w.workflow_type AS workflow_name, w.status AS workflow_status
+       FROM execution_jobs j
+       JOIN projects p ON p.id = j.project_id AND p.organization_id = j.organization_id
+       JOIN workflow_runs w ON w.id = j.workflow_run_id AND w.organization_id = j.organization_id
+       WHERE j.id = ? AND j.organization_id = ? LIMIT 1`
+    ).bind(detailExportMatch[1], user.organization_id).first<Record<string, unknown>>();
+    if (!job) return json({ error: "Execution job not found." }, 404);
+    const [attempts, steps, events] = await Promise.all([
+      env.DB.prepare(
+        `SELECT id, attempt_number, status, started_at, finished_at, duration_ms, retryable, error_json
+         FROM execution_attempts WHERE execution_job_id = ? AND organization_id = ?
+         ORDER BY attempt_number ASC LIMIT 50`
+      ).bind(job.id, user.organization_id).all<Record<string, unknown>>(),
+      env.DB.prepare(
+        `SELECT ws.id, ws.step_name, ws.status, ws.attempt, ws.result_json, ws.error_json,
+                t.title AS task_title, t.status AS task_status, t.output_json AS task_output_json
+         FROM workflow_steps ws
+         JOIN workflow_runs w ON w.id = ws.workflow_run_id AND w.organization_id = ?
+         JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
+         LEFT JOIN tasks t ON t.id = ws.task_id AND t.project_id = p.id
+         WHERE ws.workflow_run_id = ?
+         ORDER BY ws.rowid ASC LIMIT 100`
+      ).bind(user.organization_id, job.workflow_run_id).all<Record<string, unknown>>(),
+      env.DB.prepare(
+        `SELECT id, event_type, level, message, metadata_json, created_at
+         FROM execution_events WHERE execution_job_id = ? AND organization_id = ?
+         ORDER BY created_at ASC, rowid ASC LIMIT 200`
+      ).bind(job.id, user.organization_id).all<Record<string, unknown>>()
+    ]);
+    const columns = ["Record type","Execution ID","Project","Workflow","Execution status","Mode","Workflow status","Attempt number","Attempt status","Started at","Finished at","Duration ms","Retryable","Step name","Step status","Step attempts","Task title","Task status","Event type","Event level","Message","Created at","Result JSON","Error JSON","Task output JSON","Event metadata JSON"];
+    const base = [ "execution", job.id, job.project_name, job.workflow_name, job.status, job.execution_mode, job.workflow_status ];
+    const rows: unknown[][] = [ [...base, "", "", job.started_at, job.finished_at, "", "", "", "", "", "", "", "", "", job.created_at, "", "", "", "", ""] ];
+    for (const attempt of attempts.results || []) rows.push([
+      "attempt", job.id, job.project_name, job.workflow_name, job.status, job.execution_mode, job.workflow_status,
+      attempt.attempt_number, attempt.status, attempt.started_at, attempt.finished_at, attempt.duration_ms,
+      attempt.retryable, "", "", "", "", "", "", "", "", attempt.finished_at || attempt.started_at, "", attempt.error_json, "", ""
+    ]);
+    for (const step of steps.results || []) rows.push([
+      "step", job.id, job.project_name, job.workflow_name, job.status, job.execution_mode, job.workflow_status,
+      "", "", "", "", "", "", step.step_name, step.status, step.attempt, step.task_title, step.task_status,
+      "", "", "", "", step.result_json, step.error_json, step.task_output_json, ""
+    ]);
+    for (const event of events.results || []) rows.push([
+      "event", job.id, job.project_name, job.workflow_name, job.status, job.execution_mode, job.workflow_status,
+      "", "", "", "", "", "", "", "", "", "", "", event.event_type, event.level, event.message,
+      event.created_at, "", "", "", event.metadata_json
+    ]);
+    const csv = [columns, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+    return new Response("\uFEFF" + csv, { status: 200, headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": "attachment; filename=\\"execution-details-" + String(job.id).slice(0, 8) + ".csv\\"",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }});
+  }
+
   const logsMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/logs$/i);
   if (logsMatch && request.method === "GET") {
     if (user.role !== "owner") return json({ error: "Owner permission required to view execution logs." }, 403);
@@ -1780,7 +1843,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "execution-step-inspector-20261225-2325"
+        releaseId: "execution-detail-export-20261225-2345"
       });
     } catch {
       return json({

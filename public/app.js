@@ -38,7 +38,7 @@ function showWorkspace(user) {
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
   $("user-handle").textContent = `@${user.username}`;
   $("open-security").hidden = !["owner", "admin"].includes(user.role);
-  if ($("execution-export")) $("execution-export").disabled = user.role !== "owner";
+  if ($("execution-export")) $("execution-export").disabled = user.role !== "owner";\n  loadAssistant().catch(error => showMessage($("assistant-message"), error.message));
 }
 
 function showLogin() {
@@ -1800,6 +1800,112 @@ $("security-member-form").addEventListener("submit", async (event) => {
     showMessage($("security-message"), error.message);
   } finally {
     submit.disabled = !["owner","admin"].includes(activeUser?.role);
+  }
+});
+
+
+let assistantConversationId = null;
+
+function renderAssistantMessages(messages) {
+  const root = $("assistant-messages");
+  root.replaceChildren();
+  if (!messages.length) {
+    const empty = document.createElement("div");
+    empty.className = "assistant-empty";
+    empty.textContent = "Start by describing a task you want completed.";
+    root.append(empty);
+    return;
+  }
+  for (const message of messages) {
+    const item = document.createElement("article");
+    item.className = "assistant-message assistant-message-" + (message.role === "user" ? "user" : "assistant");
+    const role = document.createElement("strong");
+    role.textContent = message.role === "user" ? "You" : "Workspace assistant";
+    const content = document.createElement("p");
+    content.textContent = message.content;
+    item.append(role, content);
+    if (message.status === "blocked") {
+      const state = document.createElement("span");
+      state.className = "assistant-blocked-label";
+      state.textContent = "Execution paused";
+      item.append(state);
+    }
+    root.append(item);
+  }
+  root.scrollTop = root.scrollHeight;
+}
+
+async function loadAssistantConversations() {
+  const data = await api("/api/assistant/conversations");
+  const list = $("assistant-conversation-list");
+  list.replaceChildren();
+  for (const conversation of data.conversations || []) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "assistant-history-item" + (conversation.id === assistantConversationId ? " active" : "");
+    button.textContent = conversation.title;
+    button.addEventListener("click", async () => {
+      assistantConversationId = conversation.id;
+      await loadAssistantThread(conversation.id);
+      await loadAssistantConversations();
+    });
+    list.append(button);
+  }
+  if (!list.children.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No conversations yet.";
+    list.append(empty);
+  }
+}
+
+async function loadAssistantThread(conversationId) {
+  const data = await api("/api/assistant/conversations/" + encodeURIComponent(conversationId) + "/messages");
+  renderAssistantMessages(data.messages || []);
+}
+
+async function loadAssistant() {
+  const data = await api("/api/assistant/conversations");
+  const conversations = data.conversations || [];
+  if (!assistantConversationId || !conversations.some(item => item.id === assistantConversationId)) {
+    assistantConversationId = conversations[0]?.id || null;
+  }
+  if (assistantConversationId) await loadAssistantThread(assistantConversationId);
+  else renderAssistantMessages([]);
+  await loadAssistantConversations();
+}
+
+$("assistant-new").addEventListener("click", () => {
+  assistantConversationId = null;
+  renderAssistantMessages([]);
+  $("assistant-input").focus();
+  loadAssistantConversations().catch(error => showMessage($("assistant-message"), error.message));
+});
+
+$("assistant-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = $("assistant-input");
+  const submit = $("assistant-send");
+  const content = input.value.trim();
+  if (!content) return;
+  submit.disabled = true;
+  showMessage($("assistant-message"), "Saving your request…");
+  try {
+    const result = await api("/api/assistant/messages", {
+      method: "POST",
+      body: JSON.stringify({ conversationId: assistantConversationId, content })
+    });
+    assistantConversationId = result.conversationId;
+    input.value = "";
+    const existing = await api("/api/assistant/conversations/" + encodeURIComponent(assistantConversationId) + "/messages");
+    renderAssistantMessages(existing.messages || []);
+    await loadAssistantConversations();
+    showMessage($("assistant-message"), "Request saved. AI execution remains paused; no model was called.");
+  } catch (error) {
+    showMessage($("assistant-message"), error.message);
+  } finally {
+    submit.disabled = false;
+    input.focus();
   }
 });
 

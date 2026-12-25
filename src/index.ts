@@ -832,7 +832,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     });
   }
 
-  const dryRunMatch = path.match(/^\\/api\\/executions\\/([0-9a-f-]{36})\\/dry-run$/i);
+  const dryRunMatch = path.match(/^\/api\/executions\/([0-9a-f-]{36})\/dry-run$/i);
   if (dryRunMatch && request.method === "POST") {
     if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
     if (user.role !== "owner") return json({ error: "Owner permission required to run a dry-run." }, 403);

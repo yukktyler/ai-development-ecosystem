@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   estimateWorkersAiNeurons,
   evaluateWorkersAiQuota,
+  reserveWorkersAiNeurons,
   invokeWorkersAi
 } from "../src/ai/workers-ai-adapter.ts";
 
@@ -47,3 +48,50 @@ await assert.rejects(
 );
 assert.equal(calls, 0);
 console.log("✓ Workers AI adapter is allowlist-only and hard-blocked; neuron preflight rejects stale, unknown, paid, and over-budget states.");
+
+function fakeQuotaDb(returnedRow) {
+  const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      calls.push({ sql });
+      return {
+        bind(...values) {
+          calls[calls.length - 1].values = values;
+          return { first: async () => returnedRow };
+        }
+      };
+    }
+  };
+}
+
+const quotaDb = fakeQuotaDb({ reserved_neurons: glmEstimate });
+const reserved = await reserveWorkersAiNeurons(quotaDb, freshFree, glmEstimate, now);
+assert.equal(reserved.allowed, true);
+assert.equal(reserved.reserved, true);
+assert.equal(reserved.usageDay, "2026-12-26");
+assert.equal(reserved.totalReservedNeurons, glmEstimate);
+assert.equal(quotaDb.calls.length, 1);
+assert.match(quotaDb.calls[0].sql, /ON CONFLICT\\(usage_day\\) DO UPDATE/);
+assert.match(quotaDb.calls[0].sql, /RETURNING reserved_neurons/);
+assert.deepEqual(quotaDb.calls[0].values, [
+  "2026-12-26", freshFree.observedAt, 10000, 2000, glmEstimate
+]);
+
+const staleDb = fakeQuotaDb({ reserved_neurons: glmEstimate });
+const staleReservation = await reserveWorkersAiNeurons(
+  staleDb, { ...freshFree, observedAt: new Date(now - 6 * 60_000).toISOString() }, glmEstimate, now
+);
+assert.equal(staleReservation.reserved, false);
+assert.equal(staleDb.calls.length, 0, "stale dashboard snapshots must never reserve quota");
+
+const raceDb = fakeQuotaDb(null);
+const exhausted = await reserveWorkersAiNeurons(raceDb, freshFree, glmEstimate, now);
+assert.equal(exhausted.allowed, false);
+assert.equal(exhausted.reserved, false);
+assert.equal(exhausted.reason, "DAILY_QUOTA_RESERVATION_LIMIT_REACHED");
+
+const paidDb = fakeQuotaDb({ reserved_neurons: glmEstimate });
+const paidReservation = await reserveWorkersAiNeurons(paidDb, { ...freshFree, accountPlan: "paid" }, glmEstimate, now);
+assert.equal(paidReservation.reserved, false);
+assert.equal(paidDb.calls.length, 0);

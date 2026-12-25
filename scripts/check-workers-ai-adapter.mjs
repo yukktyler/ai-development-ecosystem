@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 const adapter = readFileSync("src/ai/workers-ai-adapter.ts", "utf8");
 const gate = readFileSync("src/ai/execution-gate.ts", "utf8");
 const handler = readFileSync("src/index.ts", "utf8");
+const quotaMigration = readFileSync("database/migrations/0015_workers_ai_quota_reservations.sql", "utf8");
 const ci = readFileSync(".github/workflows/ci.yml", "utf8");
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 for (const token of [
@@ -18,5 +19,6 @@ if (!handler.includes("globalLock: true") ||
 if (/invokeWorkersAi\s*\(/.test(handler)) throw new Error("Provider adapter must not be connected to production routes.");
 if (pkg.scripts?.["test:workers-ai-adapter"] !== "node --experimental-strip-types scripts/test-workers-ai-adapter.mjs && node scripts/check-workers-ai-adapter.mjs") throw new Error("Adapter test command missing.");
 if (!ci.includes("npm run test:workers-ai-adapter")) throw new Error("CI must run adapter safety tests.");
-if (/\u0E00-\u0E7F/u.test(adapter + handler + ci)) throw new Error("Thai script is prohibited.");
+for (const token of ["CREATE TABLE IF NOT EXISTS workers_ai_quota_daily_reservations", "account_plan TEXT NOT NULL", "daily_limit_neurons INTEGER NOT NULL", "reserved_neurons"]) if (!quotaMigration.includes(token)) throw new Error("Quota reservation migration is missing safety constraint: " + token);
+if (/\u0E00-\u0E7F/u.test(adapter + handler + ci + quotaMigration)) throw new Error("Thai script is prohibited.");
 console.log("✓ Workers AI adapter remains disconnected and hard-blocked; no paid fallback or production inference path exists.");

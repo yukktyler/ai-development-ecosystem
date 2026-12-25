@@ -507,10 +507,12 @@
       [/^Step (\d+)$/, number => current === "km" ? `ជំហាន ${number}` : `步骤 ${number}`],
       [/^Attempt #(\d+)$/, number => current === "km" ? `ការព្យាយាមលើកទី ${number}` : `第 ${number} 次尝试`],
       [/^Started: (.+) · Finished: (.+)$/, (started, finished) => current === "km" ? `ចាប់ផ្តើម៖ ${started} · បញ្ចប់៖ ${finished}` : `开始：${started} · 结束：${finished}`],
-      [/^(started|succeeded|failed|cancelled)$/, status => {
+      [/^Queue: (\\d+) queued · (\\d+) running · (\\d+) retry waiting · (\\d+) retries due · (\\d+) expired leases$/, (queued, running, waiting, due, expired) => current === "km" ? `ជួរ៖ ${queued} កំពុងរង់ចាំ · ${running} កំពុងដំណើរការ · ${waiting} រង់ចាំ Retry · ${due} Retry ដល់ពេល · ${expired} Lease ផុតកំណត់` : `队列：${queued} 个排队 · ${running} 个运行中 · ${waiting} 个等待重试 · ${due} 个待重试 · ${expired} 个租约已过期`],
+      [/^Oldest queued job: (.+)$/, age => current === "km" ? `ការងារដែលរង់ចាំយូរបំផុត៖ ${age}` : `排队最久的任务：${age}`],
+      [/^(queued|running|started|succeeded|failed|cancelled|completed)$/, status => {
         const labels = current === "km"
-          ? { started: "កំពុងចាប់ផ្តើម", succeeded: "ជោគជ័យ", failed: "បរាជ័យ", cancelled: "បានបោះបង់" }
-          : { started: "已开始", succeeded: "成功", failed: "失败", cancelled: "已取消" };
+          ? { queued: "កំពុងរង់ចាំ", running: "កំពុងដំណើរការ", started: "កំពុងចាប់ផ្តើម", succeeded: "ជោគជ័យ", failed: "បរាជ័យ", cancelled: "បានបោះបង់", completed: "បានបញ្ចប់" }
+          : { queued: "排队中", running: "运行中", started: "已开始", succeeded: "成功", failed: "失败", cancelled: "已取消", completed: "已完成" };
         return labels[status];
       }]
     ];

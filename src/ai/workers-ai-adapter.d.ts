@@ -11,3 +11,7 @@ export type WorkersAiQuotaDecision = { allowed: boolean; estimatedNeurons: numbe
 export function estimateWorkersAiNeurons(modelKey: string, input: string, maxOutputTokens: number): number | null;
 export function evaluateWorkersAiQuota(snapshot: WorkersAiQuotaSnapshot | null, estimatedNeurons: number | null, now?: number): WorkersAiQuotaDecision;
 export function invokeWorkersAi(binding: WorkersAiBinding, modelKey: string, input: Record<string, unknown>, policy: { allowAiExecution: boolean; allowPaidModels: boolean; modelEnabled: boolean }): Promise<unknown>;
+
+export type WorkersAiQuotaDatabase = { prepare(query: string): { bind(...values: Array<string | number>): { first<T>(): Promise<T | null> } } };
+export type WorkersAiQuotaReservation = WorkersAiQuotaDecision & { reserved: boolean; usageDay: string; totalReservedNeurons: number | null };
+export function reserveWorkersAiNeurons(database: WorkersAiQuotaDatabase, snapshot: WorkersAiQuotaSnapshot | null, estimatedNeurons: number | null, now?: number): Promise<WorkersAiQuotaReservation>;

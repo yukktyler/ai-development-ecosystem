@@ -98,3 +98,87 @@ export async function invokeWorkersAi(
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Workers AI input must be an object.");
   return binding.run(gate.modelKey, input);
 }
+
+export type WorkersAiQuotaDatabase = {
+  prepare(query: string): {
+    bind(...values: Array<string | number>): {
+      first<T>(): Promise<T | null>;
+    };
+  };
+};
+
+export type WorkersAiQuotaReservation = WorkersAiQuotaDecision & {
+  reserved: boolean;
+  usageDay: string;
+  totalReservedNeurons: number | null;
+};
+
+const QUOTA_RESERVATION_SQL = `
+  INSERT INTO workers_ai_quota_daily_reservations (
+    usage_day, account_plan, snapshot_source, snapshot_observed_at,
+    daily_limit_neurons, observed_used_neurons, reserved_neurons
+  ) VALUES (?, 'free', 'cloudflare_dashboard_verified', ?, ?, ?, ?)
+  ON CONFLICT(usage_day) DO UPDATE SET
+    snapshot_observed_at = CASE
+      WHEN excluded.snapshot_observed_at > workers_ai_quota_daily_reservations.snapshot_observed_at
+      THEN excluded.snapshot_observed_at
+      ELSE workers_ai_quota_daily_reservations.snapshot_observed_at
+    END,
+    observed_used_neurons = MAX(
+      workers_ai_quota_daily_reservations.observed_used_neurons,
+      excluded.observed_used_neurons
+    ),
+    reserved_neurons = workers_ai_quota_daily_reservations.reserved_neurons + excluded.reserved_neurons,
+    updated_at = CURRENT_TIMESTAMP
+  WHERE workers_ai_quota_daily_reservations.account_plan = 'free'
+    AND workers_ai_quota_daily_reservations.daily_limit_neurons = excluded.daily_limit_neurons
+    AND MAX(
+      workers_ai_quota_daily_reservations.observed_used_neurons,
+      excluded.observed_used_neurons
+    ) + workers_ai_quota_daily_reservations.reserved_neurons + excluded.reserved_neurons
+      <= excluded.daily_limit_neurons - ${SAFETY_BUFFER_NEURONS}
+  RETURNING reserved_neurons
+`;
+
+/**
+ * Atomically reserves estimated neurons against this app's shared account-wide
+ * daily budget. Reservations are intentionally not released during the UTC day:
+ * failed/aborted inference may still consume provider quota, so releasing would
+ * risk accidental paid overage on a paid account.
+ *
+ * The external dashboard snapshot remains mandatory because other Workers AI
+ * consumers on the same Cloudflare account are outside this app's ledger.
+ */
+export async function reserveWorkersAiNeurons(
+  database: WorkersAiQuotaDatabase,
+  snapshot: WorkersAiQuotaSnapshot | null,
+  estimatedNeurons: number | null,
+  now = Date.now()
+): Promise<WorkersAiQuotaReservation> {
+  const decision = evaluateWorkersAiQuota(snapshot, estimatedNeurons, now);
+  const usageDay = new Date(now).toISOString().slice(0, 10);
+  if (!decision.allowed || !snapshot || !Number.isSafeInteger(estimatedNeurons)) {
+    return { ...decision, reserved: false, usageDay, totalReservedNeurons: null };
+  }
+  if (!database || typeof database.prepare !== "function") {
+    return {
+      allowed: false, estimatedNeurons, remainingNeurons: decision.remainingNeurons,
+      reason: "QUOTA_RESERVATION_DATABASE_UNAVAILABLE", reserved: false,
+      usageDay, totalReservedNeurons: null
+    };
+  }
+  const row = await database.prepare(QUOTA_RESERVATION_SQL)
+    .bind(usageDay, snapshot.observedAt, snapshot.dailyLimitNeurons, snapshot.usedNeurons, estimatedNeurons as number)
+    .first<{ reserved_neurons: number }>();
+  if (!row || !Number.isSafeInteger(row.reserved_neurons)) {
+    return {
+      allowed: false, estimatedNeurons, remainingNeurons: decision.remainingNeurons,
+      reason: "DAILY_QUOTA_RESERVATION_LIMIT_REACHED", reserved: false,
+      usageDay, totalReservedNeurons: null
+    };
+  }
+  return {
+    ...decision, reserved: true, usageDay,
+    totalReservedNeurons: row.reserved_neurons
+  };
+}

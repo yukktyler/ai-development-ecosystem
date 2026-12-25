@@ -488,6 +488,90 @@ async function handleProjects(request: Request, env: Env, path: string): Promise
   return json({ error: "Not found" }, 404);
 }
 
+
+const AGENT_DEPARTMENTS = new Set(["research", "architecture", "coding", "qa", "security", "deployment", "product", "documentation"]);
+const AGENT_STATUSES = new Set(["idle", "active", "paused", "disabled"]);
+
+async function handleAgents(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "Authentication required" }, 401);
+
+  if (path === "/api/agents" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      `SELECT a.id, a.name, a.department, a.role_description, a.status, a.created_at,
+              (SELECT COUNT(*) FROM tasks t WHERE t.assigned_agent_id = a.id) AS assigned_task_count
+       FROM agents a
+       WHERE a.organization_id = ?
+       ORDER BY a.created_at DESC, a.name COLLATE NOCASE`
+    ).bind(user.organization_id).all();
+    return json({ agents: result.results || [] });
+  }
+
+  const match = path.match(/^\\/api\\/agents\\/([0-9a-f-]{36})$/i);
+  if (path === "/api/agents" && request.method === "POST") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (!["owner", "admin"].includes(user.role)) return json({ error: "Owner or Admin permission required" }, 403);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const department = typeof body.department === "string" ? body.department : "";
+    const roleDescription = typeof body.roleDescription === "string" ? body.roleDescription.trim() : "";
+    if (!name || name.length > 80 || /[\\x00-\\x1F\\x7F]/.test(name) ||
+        !AGENT_DEPARTMENTS.has(department) || roleDescription.length > 1000 ||
+        /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(roleDescription)) {
+      return json({ error: "Enter a valid agent name, department, and role description." }, 400);
+    }
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM agents WHERE organization_id = ? AND lower(name) = lower(?)"
+    ).bind(user.organization_id, name).first<{ id: string }>();
+    if (duplicate) return json({ error: "An agent with this name already exists in your organization." }, 409);
+    const id = crypto.randomUUID();
+    await env.DB.prepare(
+      "INSERT INTO agents (id, organization_id, name, department, role_description, status, configuration) VALUES (?, ?, ?, ?, ?, 'idle', '{}')"
+    ).bind(id, user.organization_id, name, department, roleDescription || null).run();
+    await audit(env, "agent.create", user.id, "success", user.organization_id, "user");
+    const agent = await env.DB.prepare(
+      "SELECT id, name, department, role_description, status, created_at FROM agents WHERE id = ? AND organization_id = ?"
+    ).bind(id, user.organization_id).first();
+    return json({ success: true, agent }, 201);
+  }
+
+  if (match && request.method === "PATCH") {
+    if (!sameOrigin(request)) return json({ error: "Invalid request origin" }, 403);
+    if (!["owner", "admin"].includes(user.role)) return json({ error: "Owner or Admin permission required" }, 403);
+    const body = await readJson(request);
+    if (!body) return json({ error: "Invalid JSON request" }, 400);
+    const current = await env.DB.prepare(
+      "SELECT id, name, department, role_description, status FROM agents WHERE id = ? AND organization_id = ?"
+    ).bind(match[1], user.organization_id).first<{ id: string; name: string; department: string; role_description: string | null; status: string }>();
+    if (!current) return json({ error: "Agent not found" }, 404);
+    const name = body.name === undefined ? current.name : typeof body.name === "string" ? body.name.trim() : "";
+    const department = body.department === undefined ? current.department : body.department;
+    const roleDescription = body.roleDescription === undefined ? (current.role_description || "") : body.roleDescription;
+    const status = body.status === undefined ? current.status : body.status;
+    if (typeof name !== "string" || !name || name.length > 80 || /[\\x00-\\x1F\\x7F]/.test(name) ||
+        typeof department !== "string" || !AGENT_DEPARTMENTS.has(department) ||
+        typeof roleDescription !== "string" || roleDescription.length > 1000 || /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(roleDescription) ||
+        typeof status !== "string" || !AGENT_STATUSES.has(status)) {
+      return json({ error: "One or more agent fields are invalid." }, 400);
+    }
+    const duplicate = await env.DB.prepare(
+      "SELECT id FROM agents WHERE organization_id = ? AND lower(name) = lower(?) AND id <> ?"
+    ).bind(user.organization_id, name, current.id).first<{ id: string }>();
+    if (duplicate) return json({ error: "An agent with this name already exists in your organization." }, 409);
+    await env.DB.prepare(
+      "UPDATE agents SET name = ?, department = ?, role_description = ?, status = ? WHERE id = ? AND organization_id = ?"
+    ).bind(name, department, roleDescription || null, status, current.id, user.organization_id).run();
+    await audit(env, "agent.update", user.id, "success", user.organization_id, "user");
+    const agent = await env.DB.prepare(
+      "SELECT id, name, department, role_description, status, created_at FROM agents WHERE id = ? AND organization_id = ?"
+    ).bind(current.id, user.organization_id).first();
+    return json({ success: true, agent });
+  }
+
+  return json({ error: "Not found" }, 404);
+}
+
 async function handleUsagePolicy(request: Request, env: Env): Promise<Response> {
   const user = await currentUser(request, env);
   if (!user) return json({ error: "Authentication required" }, 401);
@@ -847,7 +931,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return handleProjects(request, env, url.pathname);
   }
 
-  if (url.pathname === "/api/usage/policy") {
+  if (url.pathname === "/api/agents" || url.pathname.startsWith("/api/agents/")) {\n    return handleAgents(request, env, url.pathname);\n  }\n\n  if (url.pathname === "/api/usage/policy") {
     return handleUsagePolicy(request, env);
   }
 

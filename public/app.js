@@ -29,7 +29,7 @@ function showWorkspace(user) {
   $("dashboard-home").classList.remove("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
-  $("projects-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
   $("hero").classList.add("hidden");
   $("foundation").classList.add("hidden");
   $("welcome").textContent = `Welcome, ${user.display_name || user.username}`;
@@ -40,7 +40,7 @@ function showLogin() {
   dashboard.classList.add("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
-  $("projects-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
   $("hero").classList.remove("hidden");
   $("foundation").classList.remove("hidden");
   setupPanel.classList.add("hidden");
@@ -244,9 +244,9 @@ async function loadProviderCenter() {
 $("open-providers").addEventListener("click", async () => {
   $("dashboard").classList.remove("hidden");
   $("dashboard-home").classList.add("hidden");
-  $("provider-center").classList.remove("hidden");
+  $("agents-center").classList.add("hidden");\n  $("provider-center").classList.remove("hidden");
   $("usage-center").classList.add("hidden");
-  $("projects-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
   showMessage($("provider-message"), "Loading providers…");
   try {
     await loadProviderCenter();
@@ -382,7 +382,7 @@ $("open-projects").addEventListener("click", async () => {
   $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
-  $("projects-center").classList.remove("hidden");
+  $("agents-center").classList.add("hidden");\n  $("projects-center").classList.remove("hidden");
   showMessage($("projects-message"), "Loading projects…");
   try {
     await loadProjects();
@@ -393,7 +393,7 @@ $("open-projects").addEventListener("click", async () => {
 });
 
 $("projects-back").addEventListener("click", () => {
-  $("projects-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
   $("dashboard-home").classList.remove("hidden");
 });
 
@@ -453,8 +453,8 @@ $("open-usage").addEventListener("click", async () => {
   $("dashboard").classList.remove("hidden");
   $("dashboard-home").classList.add("hidden");
   $("provider-center").classList.add("hidden");
-  $("projects-center").classList.add("hidden");
-  $("usage-center").classList.remove("hidden");
+  $("projects-center").classList.add("hidden");\n  $("agents-center").classList.add("hidden");
+  $("agents-center").classList.add("hidden");\n  $("usage-center").classList.remove("hidden");
   showMessage($("usage-message"), "Loading usage policy…");
   try {
     await loadUsagePolicy();
@@ -491,6 +491,139 @@ $("usage-policy-form").addEventListener("submit", async (event) => {
     showMessage($("usage-message"), error.message);
   } finally {
     submit.disabled = activeUser?.role !== "owner";
+  }
+});
+
+
+const AGENT_LABELS = {
+  research: "Research", architecture: "Architecture", coding: "Coding",
+  qa: "Quality Assurance", security: "Security", deployment: "Deployment",
+  product: "Product", documentation: "Documentation"
+};
+
+function renderAgents(agents) {
+  const list = $("agent-list");
+  list.replaceChildren();
+  $("agent-count").textContent = agents.length + (agents.length === 1 ? " agent" : " agents");
+  if (!agents.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No agent profiles yet. Create your first profile to define your AI team's departments.";
+    list.append(empty);
+    return;
+  }
+  for (const agent of agents) {
+    const card = document.createElement("article");
+    card.className = "agent-item";
+    const heading = document.createElement("div");
+    heading.className = "agent-item-heading";
+    const identity = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = agent.name;
+    const department = document.createElement("span");
+    department.className = "provider-meta";
+    department.textContent = AGENT_LABELS[agent.department] || agent.department;
+    identity.append(name, department);
+    const status = document.createElement("span");
+    status.className = "agent-status status-" + agent.status;
+    status.textContent = agent.status;
+    heading.append(identity, status);
+    const description = document.createElement("p");
+    description.className = "project-description";
+    description.textContent = agent.role_description || "No role description provided.";
+    const footer = document.createElement("div");
+    footer.className = "agent-item-footer";
+    const assigned = document.createElement("span");
+    assigned.className = "provider-meta";
+    assigned.textContent = Number(agent.assigned_task_count || 0) + " assigned tasks";
+    footer.append(assigned);
+    if (["owner", "admin"].includes(activeUser?.role)) {
+      const controls = document.createElement("div");
+      controls.className = "agent-controls";
+      const select = document.createElement("select");
+      for (const value of ["idle", "active", "paused", "disabled"]) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value[0].toUpperCase() + value.slice(1);
+        select.append(option);
+      }
+      select.value = agent.status;
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "secondary small-button";
+      save.textContent = "Update";
+      save.addEventListener("click", async () => {
+        save.disabled = true;
+        try {
+          await api("/api/agents/" + encodeURIComponent(agent.id), {
+            method: "PATCH", body: JSON.stringify({ status: select.value })
+          });
+          showMessage($("agents-message"), "Agent profile updated. No AI execution was started.");
+          await loadAgents();
+        } catch (error) {
+          showMessage($("agents-message"), error.message);
+        } finally {
+          save.disabled = false;
+        }
+      });
+      controls.append(select, save);
+      footer.append(controls);
+    }
+    card.append(heading, description, footer);
+    list.append(card);
+  }
+}
+
+async function loadAgents() {
+  const data = await api("/api/agents");
+  renderAgents(data.agents || []);
+  const canManage = ["owner", "admin"].includes(activeUser?.role);
+  for (const control of $("agent-form").querySelectorAll("input,textarea,select,button")) control.disabled = !canManage;
+  if (!canManage) showMessage($("agents-message"), "Read-only: only Owner or Admin can create or update agent profiles.");
+}
+
+$("open-agents").addEventListener("click", async () => {
+  $("dashboard").classList.remove("hidden");
+  $("dashboard-home").classList.add("hidden");
+  $("provider-center").classList.add("hidden");
+  $("projects-center").classList.add("hidden");
+  $("usage-center").classList.add("hidden");
+  $("agents-center").classList.remove("hidden");
+  showMessage($("agents-message"), "Loading agent profiles…");
+  try {
+    await loadAgents();
+    if (["owner", "admin"].includes(activeUser?.role)) showMessage($("agents-message"), "Organization-scoped agent registry loaded. Profiles are idle configuration; no model has been called.");
+  } catch (error) {
+    showMessage($("agents-message"), error.message);
+  }
+});
+
+$("agents-back").addEventListener("click", () => {
+  $("agents-center").classList.add("hidden");
+  $("dashboard-home").classList.remove("hidden");
+});
+
+$("agent-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = $("create-agent");
+  submit.disabled = true;
+  showMessage($("agents-message"), "Creating agent profile…");
+  try {
+    await api("/api/agents", {
+      method: "POST",
+      body: JSON.stringify({
+        name: $("agent-name").value,
+        department: $("agent-department").value,
+        roleDescription: $("agent-description").value
+      })
+    });
+    $("agent-form").reset();
+    await loadAgents();
+    showMessage($("agents-message"), "Agent profile created. No AI model was called and no task was run.");
+  } catch (error) {
+    showMessage($("agents-message"), error.message);
+  } finally {
+    submit.disabled = !["owner", "admin"].includes(activeUser?.role);
   }
 });
 

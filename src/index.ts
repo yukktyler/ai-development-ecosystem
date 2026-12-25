@@ -717,16 +717,17 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
     if (workflow.status !== "approved") return json({ error: "Workflow must be approved before it can be queued." }, 409);
     const jobId = crypto.randomUUID();
     try {
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO execution_jobs (id, organization_id, project_id, workflow_run_id, status, execution_mode, created_by) VALUES (?, ?, ?, ?, 'queued', 'dry_run', ?)")
-          .bind(jobId, user.organization_id, workflow.project_id, workflow.id, user.id),
-        env.DB.prepare("UPDATE workflow_runs SET status = 'queued', started_at = NULL, finished_at = NULL, error_json = NULL WHERE id = ? AND status = 'approved'")
-          .bind(workflow.id),
-        env.DB.prepare("UPDATE tasks SET status = 'queued', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'pending'")
-          .bind(workflow.id),
-        env.DB.prepare("UPDATE workflow_steps SET status = 'queued' WHERE workflow_run_id = ? AND status = 'pending'")
-          .bind(workflow.id)
+      const queued = await env.DB.batch([
+        env.DB.prepare("INSERT INTO execution_jobs (id, organization_id, project_id, workflow_run_id, status, execution_mode, created_by) SELECT ?, ?, ?, ?, 'queued', 'dry_run', ? WHERE EXISTS (SELECT 1 FROM workflow_runs WHERE id = ? AND status = 'approved')")
+          .bind(jobId, user.organization_id, workflow.project_id, workflow.id, user.id, workflow.id),
+        env.DB.prepare("UPDATE workflow_runs SET status = 'queued', started_at = NULL, finished_at = NULL, error_json = NULL WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
+          .bind(workflow.id, jobId),
+        env.DB.prepare("UPDATE tasks SET status = 'queued', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'pending' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
+          .bind(workflow.id, jobId),
+        env.DB.prepare("UPDATE workflow_steps SET status = 'queued' WHERE workflow_run_id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
+          .bind(workflow.id, jobId)
       ]);
+      if ((queued[0]?.meta?.changes || 0) !== 1) return json({ error: "Workflow state changed before it could be queued." }, 409);
     } catch {
       return json({ error: "This workflow already has an active execution job or could not be queued." }, 409);
     }

@@ -497,7 +497,12 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     }
 
     const user = await env.DB.prepare(
-      "SELECT id, username, display_name, status, password_hash FROM users WHERE username = ?"
+      `SELECT u.id, u.username, u.display_name, u.status, u.password_hash,
+              m.organization_id, m.role
+       FROM users u JOIN memberships m ON m.user_id = u.id
+       WHERE u.username = ?
+       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END
+       LIMIT 1`
     ).bind(username).first<UserRow>();
     // Always perform one PBKDF2 verification, including unknown or disabled accounts.
     const passwordMatches = await verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH);

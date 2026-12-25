@@ -33,6 +33,9 @@ for (const block of localeBlocks) {
 const supportedMatch = source.match(/const supported = new Set\(\[([^\]]*)\]\)/);
 if (!supportedMatch) throw new Error("Could not locate supported locale list.");
 const supported = [...supportedMatch[1].matchAll(/"([a-z]{2})"/g)].map(match => match[1]);
+if (supported.includes("th") || dictionaries.has("th") || /<option\\s+value=["']th["']/.test(html)) {
+  throw new Error("Thai (th) is explicitly prohibited and must not be added to the product.");
+}
 const declared = [...dictionaries.keys()];
 if (supported.length !== declared.length || supported.some(code => !dictionaries.has(code))) {
   throw new Error("Supported locales [" + supported.join(", ") + "] do not match dictionaries [" + declared.join(", ") + "].");

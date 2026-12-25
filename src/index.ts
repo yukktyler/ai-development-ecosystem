@@ -1118,7 +1118,10 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       { key: "daily_budget", passed: policy.dailyBudgetUsd > 0 && policy.dailyRemainingUsd > 0, detail: policy.dailyRemainingUsd > 0 ? "Daily budget has remaining capacity." : "Daily budget is zero or exhausted." },
       { key: "monthly_budget", passed: policy.monthlyBudgetUsd > 0 && policy.monthlyRemainingUsd > 0, detail: policy.monthlyRemainingUsd > 0 ? "Monthly budget has remaining capacity." : "Monthly budget is zero or exhausted." },
       { key: "concurrency", passed: (active?.total || 0) < policy.maxConcurrentRuns, detail: (active?.total || 0) < policy.maxConcurrentRuns ? "Concurrency policy has capacity." : "Maximum concurrent execution limit has been reached." },
-      { key: "adapter", passed: false, detail: "Live provider adapters and the isolated task executor are not enabled yet." }
+      { key: "free_only_owner_approval", passed: false, detail: "Explicit owner approval for free-only AI inference has not been recorded." },
+      { key: "authoritative_quota_telemetry", passed: false, detail: "No authoritative real-time Workers AI usage source is available to enforce the free quota safely." },
+      { key: "global_execution_lock", passed: false, detail: "The global AI execution lock remains hard-disabled." },
+      { key: "adapter", passed: false, detail: "The runtime provider adapter and isolated task executor are not enabled." }
     ];
     return json({
       success: true, executionId: job.id, jobStatus: job.status,

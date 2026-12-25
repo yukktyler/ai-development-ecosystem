@@ -20,6 +20,13 @@ for (const required of [
 if (!/if \(allowAiExecution \|\| allowPaidModels\)[\s\S]*?return json\([\s\S]*?\}, 423\)/.test(apiSource)) {
   throw new Error("Usage policy API must reject attempts to enable AI or paid execution while the global gate is locked.");
 }
+for (const token of [
+  `key: "free_only_owner_approval", passed: false`,
+  `key: "authoritative_quota_telemetry", passed: false`,
+  `key: "global_execution_lock", passed: false`,
+  "No authoritative real-time Workers AI usage source is available",
+  "The global AI execution lock remains hard-disabled."
+]) if (!apiSource.includes(token)) throw new Error("Execution preflight must expose every global safety blocker: " + token);
 if (/\u0E00-\u0E7F/u.test(source + migration + apiSource)) {
   throw new Error("Thai script is prohibited.");
 }

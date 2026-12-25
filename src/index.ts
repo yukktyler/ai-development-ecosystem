@@ -369,7 +369,7 @@ async function handleProjects(request: Request, env: Env, path: string): Promise
     return json({ projects: result.results || [] });
   }
 
-  const projectMatch = path.match(/^\\/api\\/projects\\/([0-9a-f-]{36})$/i);
+  const projectMatch = path.match(/^\/api\/projects\/([0-9a-f-]{36})$/i);
   if (projectMatch && request.method === "GET") {
     const project = await env.DB.prepare(
       PROJECT_SELECT + " WHERE p.organization_id = ? AND p.id = ? LIMIT 1"
@@ -393,8 +393,8 @@ async function handleProjects(request: Request, env: Env, path: string): Promise
     const defaultBranch = typeof body.defaultBranch === "string" ? body.defaultBranch.trim() : "main";
     const repository = parseRepositoryUrl(body.repositoryUrl);
 
-    if (!name || name.length > 100 || /[\\x00-\\x1F\\x7F]/.test(name) ||
-        description.length > 2000 || /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(description) ||
+    if (!name || name.length > 100 || /[\x00-\x1F\x7F]/.test(name) ||
+        description.length > 2000 || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(description) ||
         !PROJECT_TYPES.has(projectType) || !PROJECT_LANGUAGES.has(defaultLanguage) ||
         !/^[A-Za-z0-9._/-]{1,120}$/.test(defaultBranch) || defaultBranch.includes("..") ||
         (repository === false)) {
@@ -443,8 +443,8 @@ async function handleProjects(request: Request, env: Env, path: string): Promise
       ? (current.repository_url ? { url: current.repository_url, provider: current.repository_provider || "custom" } : null)
       : parseRepositoryUrl(body.repositoryUrl);
 
-    if (!name || name.length > 100 || /[\\x00-\\x1F\\x7F]/.test(name) ||
-        (description !== null && (typeof description !== "string" || description.length > 2000 || /[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/.test(description))) ||
+    if (!name || name.length > 100 || /[\x00-\x1F\x7F]/.test(name) ||
+        (description !== null && (typeof description !== "string" || description.length > 2000 || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(description))) ||
         typeof projectType !== "string" || !PROJECT_TYPES.has(projectType) ||
         typeof defaultLanguage !== "string" || !PROJECT_LANGUAGES.has(defaultLanguage) ||
         typeof status !== "string" || !PROJECT_STATUSES.has(status) ||
@@ -838,7 +838,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     return handleProviders(request, env, url.pathname);
   }
 
-  if (url.pathname === "/api/projects" || /^\\/api\\/projects\\/[0-9a-f-]{36}$/i.test(url.pathname)) {
+  if (url.pathname === "/api/projects" || /^\/api\/projects\/[0-9a-f-]{36}$/i.test(url.pathname)) {
     return handleProjects(request, env, url.pathname);
   }
 

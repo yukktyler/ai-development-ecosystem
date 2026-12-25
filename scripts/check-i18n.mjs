@@ -38,7 +38,7 @@ if (supported.length !== declared.length || supported.some(code => !dictionaries
   throw new Error("Supported locales [" + supported.join(", ") + "] do not match dictionaries [" + declared.join(", ") + "].");
 }
 
-const selectorMatch = html.match(/<select id="language-select"[^>]*>([\\s\\S]*?)<\\/select>/);
+const selectorMatch = html.match(/<select id="language-select"[^>]*>([\s\S]*?)<\/select>/);
 if (!selectorMatch) throw new Error("Global language selector #language-select is missing.");
 const htmlLocales = [...selectorMatch[1].matchAll(/<option value="([a-z]{2})">/g)].map(match => match[1]);
 if (htmlLocales.length !== supported.length || supported.some(code => !htmlLocales.includes(code))) {

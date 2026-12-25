@@ -355,7 +355,7 @@
   };
   const supported = new Set(["en","km","zh"]);
   const storageKey = "aide.interface-language.v1";
-  const normalize = value => String(value || "").trim().replace(/\\s+/g," ");
+  const normalize = value => String(value || "").trim().replace(/\s+/g," ");
   let current = "en";
   function translateText(text) {
     const key = normalize(text);
@@ -364,24 +364,24 @@
     if (current === "en") return text;
     const patterns = [
       [/^Welcome, (.+)$/, name => current === "km" ? `សូមស្វាគមន៍, ${name}` : `欢迎，${name}`],
-      [/^(\\d+) member(s?)$/, (count, plural) => current === "km" ? `${count} សមាជិក` : `${count} 位成员`],
-      [/^(\\d+) project(s?)$/, (count, plural) => current === "km" ? `${count} គម្រោង` : `${count} 个项目`],
-      [/^(\\d+) agent(s?)$/, (count, plural) => current === "km" ? `${count} Agent` : `${count} 个代理`],
-      [/^(\\d+) workflow(s?)$/, (count, plural) => current === "km" ? `${count} Workflow` : `${count} 个工作流`],
-      [/^@(.+) · (\\d+) active session\\(s\\)$/, (name, count) => current === "km" ? `@${name} · ${count} Session សកម្ម` : `@${name} · ${count} 个活动会话`],
-      [/^Revoke all sessions for @(.+)\\?$/, name => current === "km" ? `ដក Session ទាំងអស់របស់ @${name} ឬ?` : `撤销 @${name} 的所有会话？`],
-      [/^(\\d+) session\\(s\\) revoked\\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
+      [/^(\d+) member(s?)$/, (count, plural) => current === "km" ? `${count} សមាជិក` : `${count} 位成员`],
+      [/^(\d+) project(s?)$/, (count, plural) => current === "km" ? `${count} គម្រោង` : `${count} 个项目`],
+      [/^(\d+) agent(s?)$/, (count, plural) => current === "km" ? `${count} Agent` : `${count} 个代理`],
+      [/^(\d+) workflow(s?)$/, (count, plural) => current === "km" ? `${count} Workflow` : `${count} 个工作流`],
+      [/^@(.+) · (\d+) active session\(s\)$/, (name, count) => current === "km" ? `@${name} · ${count} Session សកម្ម` : `@${name} · ${count} 个活动会话`],
+      [/^Revoke all sessions for @(.+)\?$/, name => current === "km" ? `ដក Session ទាំងអស់របស់ @${name} ឬ?` : `撤销 @${name} 的所有会话？`],
+      [/^(\d+) session\(s\) revoked\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
       [/^Remaining: (.+)$/, amount => current === "km" ? `នៅសល់៖ ${amount}` : `剩余：${amount}`],
-      [/^Archive project “(.+)”? Its tasks and artifacts will be retained\\.$/, name => current === "km" ? `ដាក់គម្រោង “${name}” ក្នុងបណ្ណសារ? Tasks និង Artifacts របស់វានឹងត្រូវបានរក្សាទុក។` : `归档项目“${name}”？其任务和产物将保留。`],
-      [/^Reject this workflow plan\\? Its pending tasks will be cancelled\\.$/, () => current === "km" ? `បដិសេធ Workflow Plan នេះ? Tasks ដែលកំពុងរង់ចាំនឹងត្រូវបានបោះបង់។` : `拒绝此工作流计划？其待处理任务将被取消。`],
+      [/^Archive project “(.+)”? Its tasks and artifacts will be retained\.$/, name => current === "km" ? `ដាក់គម្រោង “${name}” ក្នុងបណ្ណសារ? Tasks និង Artifacts របស់វានឹងត្រូវបានរក្សាទុក។` : `归档项目“${name}”？其任务和产物将保留。`],
+      [/^Reject this workflow plan\? Its pending tasks will be cancelled\.$/, () => current === "km" ? `បដិសេធ Workflow Plan នេះ? Tasks ដែលកំពុងរង់ចាំនឹងត្រូវបានបោះបង់។` : `拒绝此工作流计划？其待处理任务将被取消。`],
       [/^Revoke every active session for @(.+)$/, name => current === "km" ? `ដក Session សកម្មទាំងអស់របស់ @${name}` : `撤销 @${name} 的所有活动会话`],
-      [/^(\\d+) session\\(s\\)\\.$/, count => current === "km" ? `Session ចំនួន ${count}។` : `${count} 个会话。`],
+      [/^(\d+) session\(s\)\.$/, count => current === "km" ? `Session ចំនួន ${count}។` : `${count} 个会话。`],
       [/^Created (.+) · Expires (.+)$/, (name, expires) => current === "km" ? `បង្កើត ${name} · ផុតកំណត់ ${expires}` : `创建于 ${name} · 到期 ${expires}`],
       [/^Created (.+) · started (.+) · expires (.+)$/, (name, started, expires) => current === "km" ? `បង្កើត ${name} · ចាប់ផ្តើម ${started} · ផុតកំណត់ ${expires}` : `创建于 ${name} · 开始于 ${started} · 到期 ${expires}`],
       [/^(.+) · stored encrypted, not verified$/, name => current === "km" ? `${name} · បានអ៊ិនគ្រីបរក្សាទុក មិនទាន់ផ្ទៀងផ្ទាត់` : `${name} · 已加密保存，尚未验证`],
-      [/^(.+)\\. No AI execution was started\\.$/, message => current === "km" ? `${message}។ មិនមាន AI Execution ត្រូវបានចាប់ផ្តើមទេ។` : `${message}。未启动 AI 执行。`],,
-      [/^Created @(.+)\\. Share the temporary password securely; it is not shown again\\.$/, name => current === "km" ? `បានបង្កើត @${name}។ សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនបង្ហាញម្តងទៀតទេ។` : `已创建 @${name}。请安全地分享临时密码；该密码不会再次显示。`],
-      [/^Revoked (\\d+) session\\(s\\)\\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],,
+      [/^(.+)\. No AI execution was started\.$/, message => current === "km" ? `${message}។ មិនមាន AI Execution ត្រូវបានចាប់ផ្តើមទេ។` : `${message}。未启动 AI 执行。`],
+      [/^Created @(.+)\. Share the temporary password securely; it is not shown again\.$/, name => current === "km" ? `បានបង្កើត @${name}។ សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនបង្ហាញម្តងទៀតទេ។` : `已创建 @${name}。请安全地分享临时密码；该密码不会再次显示。`],
+      [/^Revoked (\d+) session\(s\)\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
       [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`]
     ];
     for (const [pattern, render] of patterns) {
@@ -398,8 +398,8 @@
     for (const node of nodes) {
       const original = node.__aideOriginalText ?? node.nodeValue;
       if (node.__aideOriginalText === undefined) node.__aideOriginalText = original;
-      const leading = original.match(/^\\s*/)?.[0] || "";
-      const trailing = original.match(/\\s*$/)?.[0] || "";
+      const leading = original.match(/^\s*/)?.[0] || "";
+      const trailing = original.match(/\s*$/)?.[0] || "";
       const core = original.trim();
       node.nodeValue = core ? leading + translateText(core) + trailing : original;
     }
@@ -435,8 +435,8 @@
         for (const node of record.addedNodes) {
           if (node.nodeType === Node.TEXT_NODE) {
             const original = node.nodeValue || "";
-            const lead = original.match(/^\\s*/)?.[0] || "";
-            const trail = original.match(/\\s*$/)?.[0] || "";
+            const lead = original.match(/^\s*/)?.[0] || "";
+            const trail = original.match(/\s*$/)?.[0] || "";
             node.__aideOriginalText = original;
             const core = original.trim();
             if (core) node.nodeValue = lead + translateText(core) + trail;

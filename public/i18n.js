@@ -366,8 +366,7 @@
       "Owner setup is locked until the account owner configures the OWNER_BOOTSTRAP_KEY Worker secret. No default password or public setup key is provided.": "所有者初始化已锁定，直到账户所有者配置 OWNER_BOOTSTRAP_KEY Worker 密钥。系统不提供默认密码或公开初始化密钥。",
       "Member permissions updated.": "成员权限已更新。"
 ,
-      "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "安全默认设置：AI 执行关闭、付费模型关闭、审批开启、预算为 $0。未来的代理运行时将在调用提供商前强制执行预算策略。"
-,
+      "Safe defaults: AI execution OFF, paid models OFF, approval ON, and $0 budgets. Budget policy will be enforced by the future agent runtime before provider calls.": "安全默认设置：AI 执行关闭、付费模型关闭、审批开启、预算为 $0。未来的代理运行时将在调用提供商前强制执行预算策略。",
       "Docs": "文档",
       "No repository linked": "尚未关联代码仓库",
       "Archive": "归档",
@@ -416,7 +415,7 @@
       [/^Created @(.+)\. Share the temporary password securely; it is not shown again\.$/, name => current === "km" ? `បានបង្កើត @${name}។ សូមចែករំលែកពាក្យសម្ងាត់បណ្ដោះអាសន្នដោយសុវត្ថិភាព ព្រោះវានឹងមិនបង្ហាញម្តងទៀតទេ។` : `已创建 @${name}。请安全地分享临时密码；该密码不会再次显示。`],
       [/^Revoked (\d+) session\(s\)\.$/, count => current === "km" ? `បានដក Session ចំនួន ${count}។` : `已撤销 ${count} 个会话。`],
       [/^Created @(.+)$/, name => current === "km" ? `បានបង្កើត @${name}` : `已创建 @${name}`],
-      [/^Step (\\d+)$/, number => current === "km" ? `ជំហាន ${number}` : `步骤 ${number}`]
+      [/^Step (\d+)$/, number => current === "km" ? `ជំហាន ${number}` : `步骤 ${number}`]
     ];
     for (const [pattern, render] of patterns) {
       const match = key.match(pattern);

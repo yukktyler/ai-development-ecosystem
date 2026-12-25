@@ -49,6 +49,8 @@ jobs:
         run: npm run test:assistant-task-ui
       - name: Verify durable specialist context handoff
         run: npm run test:assistant-context-handoff
+      - name: Verify sequential specialist coordinator
+        run: npm run test:specialist-coordinator
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

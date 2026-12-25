@@ -985,6 +985,48 @@ function renderWorkflows(workflows) {
   }
 }
 
+function renderExecutionAnalytics(data) {
+  const panel = $("execution-analytics");
+  if (!panel) return;
+  panel.replaceChildren();
+  if (!data || activeUser?.role !== "owner") {
+    panel.classList.add("hidden");
+    return;
+  }
+  panel.classList.remove("hidden");
+  const heading = document.createElement("h3");
+  heading.textContent = "Execution analytics · Last " + Number(data.days || 30) + " days";
+  const summary = data.summary || {};
+  const total = Number(summary.total || 0);
+  const completed = Number(summary.completed || 0);
+  const failed = Number(summary.failed || 0);
+  const successRate = total ? Math.round((completed / Math.max(1, completed + failed + Number(summary.cancelled || 0))) * 100) : 0;
+  const metrics = document.createElement("p");
+  metrics.className = "hint";
+  metrics.textContent = total + " jobs · " + completed + " completed · " + failed + " failed · " + successRate + "% completion rate · Avg duration " + Number(summary.avgDurationMs || 0) + " ms";
+  const retry = document.createElement("p");
+  retry.className = "hint";
+  retry.textContent = "Retries: " + Number(summary.retrySucceeded || 0) + " successful / " + Number(summary.retryTotal || 0) + " attempts" +
+    (summary.retrySuccessRate === null ? "" : " · " + Number(summary.retrySuccessRate) + "% success");
+  const scope = document.createElement("p");
+  scope.className = "hint";
+  scope.textContent = "Dry-run analytics only · Provider requests: 0 · Usage charged: No";
+  panel.append(heading, metrics, retry, scope);
+  const projects = Array.isArray(data.projects) ? data.projects : [];
+  if (projects.length) {
+    const title = document.createElement("h4");
+    title.textContent = "Performance by project";
+    panel.append(title);
+    for (const project of projects) {
+      const row = document.createElement("p");
+      row.className = "hint";
+      row.textContent = String(project.name || "Project") + " · " + Number(project.total || 0) + " jobs · " +
+        Number(project.completed || 0) + " completed · " + Number(project.failed || 0) + " failed";
+      panel.append(row);
+    }
+  }
+}
+
 function renderExecutionQueue(executions, monitoring) {
   const list = $("execution-list");
   list.replaceChildren();
@@ -1252,15 +1294,18 @@ function renderExecutionQueue(executions, monitoring) {
 }
 
 async function loadWorkflows() {
-  const [workflowData, projectData, agentData, executionData, monitoringData] = await Promise.all([
+  const analyticsRequest = activeUser?.role === "owner" ? api("/api/executions/analytics?days=30") : Promise.resolve(null);
+  const [workflowData, projectData, agentData, executionData, monitoringData, analyticsData] = await Promise.all([
     api("/api/workflows"),
     api("/api/projects"),
     api("/api/agents"),
     api("/api/executions"),
-    api("/api/executions/monitoring")
+    api("/api/executions/monitoring"),
+    analyticsRequest
   ]);
   renderWorkflows(workflowData.workflows || []);
   renderExecutionQueue(executionData.executions || [], monitoringData.monitoring || {});
+  renderExecutionAnalytics(analyticsData);
   const projects = projectData.projects || [];
   const projectSelect = $("workflow-project");
   const selectedProject = projectSelect.value;

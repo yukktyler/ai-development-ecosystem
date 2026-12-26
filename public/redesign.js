@@ -99,6 +99,13 @@
     }, 80);
   };
   nav.forEach((button) => button.addEventListener("click", () => openPage(button.dataset.page)));
+  const legacyPageButtons = {
+    "open-providers": "providers", "open-projects": "projects", "open-agents": "agents",
+    "open-workflows": "workflows", "open-security": "security", "open-usage": "settings"
+  };
+  Object.entries(legacyPageButtons).forEach(([id, page]) => byId(id)?.addEventListener("click", () => setActive(page)));
+  ["provider-back","projects-back","agents-back","workflows-back","security-back","usage-back"].forEach((id) => byId(id)?.addEventListener("click", () => setActive("overview")));
+
 
   const welcome = byId("welcome");
   const updateIdentity = () => {

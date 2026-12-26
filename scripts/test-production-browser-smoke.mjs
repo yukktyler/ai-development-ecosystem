@@ -22,8 +22,8 @@ try {
 
     assert.match(await page.title(), /AI Development Ecosystem/);
     await page.getByRole("heading", { name: /Build with an AI team/i }).waitFor({ state: "visible" });
-    await page.getByLabel("Username").waitFor({ state: "visible" });
-    await page.getByLabel("Password").waitFor({ state: "visible" });
+    await page.locator("#login-username").waitFor({ state: "visible" });
+    await page.locator("#login-password").waitFor({ state: "visible" });
 
     const authStatus = await page.evaluate(async () => {
       const response = await fetch("/api/auth/status", { credentials: "same-origin" });

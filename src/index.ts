@@ -2119,7 +2119,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "organization-scoped-membership-status-20261226-0016"
+        releaseId: "organization-bound-sessions-20261226-0017"
       });
     } catch {
       return json({

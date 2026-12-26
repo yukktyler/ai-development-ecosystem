@@ -65,14 +65,16 @@ assert.equal(failedCalls, 2);
 assert.equal(failed.graph.providerCallsAllowed, false);
 assert.equal(failed.graph.paidFallbackAllowed, false);
 
-let retryCalls = 0;
-const retried = await coordinateAssistantTasks(graph, gate, async () => {
-  retryCalls++;
-  if (retryCalls === 1) throw new Error("transient mock failure");
+const retryAttempts = [];
+const retried = await coordinateAssistantTasks(graph, gate, async ({ task, attempt }) => {
+  if (task.order === 1) {
+    retryAttempts.push(attempt);
+    if (attempt === 1) throw new Error("transient mock failure");
+  }
   return "success after retry";
 }, { maxAttempts: 2, retryDelayMs: 0 });
-assert.equal(retryCalls, 2);
-assert.equal(retried.graph.tasks[0].status, "succeeded");
+assert.deepEqual(retryAttempts, [1, 2]);
+assert.equal(retried.completed, true);
 
 await assert.rejects(
   coordinateAssistantTasks(graph, { ...gate, paidFallbackAllowed: true }, async () => "bad"),

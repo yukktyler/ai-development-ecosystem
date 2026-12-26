@@ -51,6 +51,8 @@ jobs:
         run: npm run test:assistant-context-handoff
       - name: Verify sequential specialist coordinator
         run: npm run test:specialist-coordinator
+      - name: Verify organization-scoped membership isolation
+        run: npm run test:membership-isolation
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

@@ -106,6 +106,48 @@ try {
   await page.locator("#workflows-back").click();
   await page.locator("#dashboard-home").waitFor({ state: "visible" });
   await assertResponsive(page, "desktop");
+  // Verify role-specific dashboard navigation using real authenticated browser sessions.
+  const roleFixtures = [
+    { username: "browser_admin", password: "Browser-Admin-Test-Password-2026", role: "admin" },
+    { username: "browser_developer", password: "Browser-Developer-Test-Password-2026", role: "developer" },
+    { username: "browser_viewer", password: "Browser-Viewer-Test-Password-2026", role: "viewer" }
+  ];
+  const roleCreation = await page.evaluate(async fixtures => {
+    const results = [];
+    for (const fixture of fixtures) {
+      const response = await fetch("/api/security/members", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ username: fixture.username, password: fixture.password, displayName: fixture.role, role: fixture.role })
+      });
+      const body = await response.json();
+      results.push({ status: response.status, role: body.member?.role, username: fixture.username });
+    }
+    return results;
+  }, roleFixtures);
+  assert.deepEqual(roleCreation.map(item => item.status), [201, 201, 201], "Owner must create role-specific browser fixtures");
+  assert.deepEqual(roleCreation.map(item => item.role), ["admin", "developer", "viewer"]);
+
+  for (const fixture of roleFixtures) {
+    await page.locator("#logout").click();
+    await page.locator("#login-panel:not(.hidden)").waitFor();
+    await page.locator("#login-username").fill(fixture.username);
+    await page.locator("#login-password").fill(fixture.password);
+    await page.locator("#login-form button[type='submit']").click();
+    await page.locator("#dashboard:not(.hidden)").waitFor({ state: "visible", timeout: 15000 });
+    const securityButtonHidden = await page.locator("#open-security").evaluate(element => element.hidden);
+    assert.equal(securityButtonHidden, fixture.role === "developer" || fixture.role === "viewer",
+      `${fixture.role}: Security Center visibility must match Owner/Admin access`);
+    if (fixture.role === "admin") {
+      await page.locator("#open-security").click();
+      await page.locator("#security-center:not(.hidden)").waitFor({ timeout: 15000 });
+      await page.locator("#security-back").click();
+      await page.locator("#dashboard-home").waitFor({ state: "visible" });
+    }
+    await assertResponsive(page, `${fixture.role} browser`);
+    console.log(`PASS ${fixture.role}: authenticated dashboard role visibility and responsive layout`);
+  }
   await page.locator("#logout").click();
   await page.locator("#login-panel:not(.hidden)").waitFor();
   assert.deepEqual(runtimeErrors, [], "Browser JavaScript must not throw");

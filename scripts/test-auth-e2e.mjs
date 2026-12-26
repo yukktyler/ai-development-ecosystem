@@ -263,38 +263,6 @@ try {
     method: "POST", cookie: developerCookie, body: { mode: "dry_run" }
   }), 403, "developer cannot enqueue workflow execution");
 
-  const developerCreate = await request("/api/security/members", {
-    method: "POST", cookie: ownerCookie,
-    body: { username: "e2e_developer", password: "Developer-Test-Password-2026", role: "developer" }
-  });
-  expectStatus(developerCreate, 201, "owner creates developer");
-  const developerLogin = await request("/api/auth/login", {
-    method: "POST", body: { username: "e2e_developer", password: "Developer-Test-Password-2026" }
-  });
-  expectStatus(developerLogin, 200, "developer login");
-  const developerCookie = developerLogin.cookie;
-  const developerMe = await request("/api/auth/me", { cookie: developerCookie });
-  expectStatus(developerMe, 200, "developer session");
-  assert.equal(developerMe.data.user.role, "developer");
-  expectStatus(await request("/api/security", { cookie: developerCookie }), 403,
-    "developer cannot access security administration");
-  expectStatus(await request("/api/projects", {
-    method: "POST", cookie: developerCookie,
-    body: { name: "Developer-Owned E2E Project", description: "Developer permission fixture" }
-  }), 201, "developer can create projects");
-  expectStatus(await request("/api/agents", {
-    method: "POST", cookie: developerCookie,
-    body: { name: "Developer Forbidden Agent", department: "research" }
-  }), 403, "developer cannot create agents");
-  const developerWorkflow = await request("/api/workflows", {
-    method: "POST", cookie: developerCookie,
-    body: { projectId, name: "Developer Created Workflow", steps: [{ title: "Prepare proposal", description: "Developer role boundary test" }] }
-  });
-  expectStatus(developerWorkflow, 201, "developer can create workflows");
-  expectStatus(await request(`/api/workflows/${developerWorkflow.data.workflow.id}/decision`, {
-    method: "POST", cookie: developerCookie, body: { decision: "approved" }
-  }), 403, "developer cannot approve workflows");
-
   const approvedWorkflow = await request("/api/workflows", {
     method: "POST", cookie: ownerCookie,
     body: { projectId, name: "Approved E2E Workflow", steps: [{ title: "Prepare deliverables", description: "Approval integration test" }] }

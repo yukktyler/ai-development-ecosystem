@@ -25,7 +25,8 @@
     "test:assistant-task-ui": "node scripts/check-assistant-task-ui.mjs",
     "test:assistant-context-handoff": "node scripts/test-assistant-context-handoff.mjs",
     "test:specialist-coordinator": "node scripts/test-specialist-coordinator.mjs",
-    "test:membership-isolation": "node scripts/check-membership-isolation.mjs"
+    "test:membership-isolation": "node scripts/check-membership-isolation.mjs",
+    "test:workflow-approval-integrity": "node scripts/check-workflow-approval-integrity.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

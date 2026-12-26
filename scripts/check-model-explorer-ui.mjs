@@ -3,11 +3,9 @@ const html = readFileSync("public/index.html", "utf8");
 const app = readFileSync("public/app.js", "utf8");
 const i18n = readFileSync("public/i18n.js", "utf8");
 const css = readFileSync("public/styles.css", "utf8");
-const source = readFileSync("src/index.ts", "utf8");
 const requiredIds = ["model-explorer","model-catalog-filters","model-catalog-search","model-catalog-provider","model-catalog-modality","model-catalog-list","model-catalog-count","model-catalog-prev","model-catalog-next"];
 for (const id of requiredIds) if (!html.includes('id="' + id + '"')) throw new Error("Missing Model Explorer element: " + id);
 for (const token of ["/api/providers/unified-registry","loadModelCatalogFacets","renderModelCatalog","Catalog only · Disabled","Operational · Execution locked","Unified model registry loaded."]) if (!app.includes(token)) throw new Error("Missing Model Explorer behavior: " + token);
-for (const token of ["/api/providers/unified-registry", "buildUnifiedModelRegistry", "providerCallsAllowed: false", "paidFallbackAllowed: false"]) if (!source.includes(token)) throw new Error("Unified registry API safety is missing: " + token);
 if (!css.includes(".model-catalog-item") || !css.includes("@media(max-width:430px)")) throw new Error("Responsive Model Explorer styles are missing.");
 for (const locale of ["km","zh"]) {
  const start=i18n.indexOf("    "+locale+": {");

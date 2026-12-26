@@ -691,16 +691,16 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
     const statements: D1PreparedStatement[] = [
       env.DB.prepare("UPDATE approvals SET status = ?, reviewed_by = ? WHERE id = ? AND organization_id = ? AND status = 'pending'")
         .bind(decision, user.id, approval.id, user.organization_id),
-      env.DB.prepare("UPDATE workflow_runs SET status = ?, finished_at = CASE WHEN ? = 'rejected' THEN CURRENT_TIMESTAMP ELSE finished_at END WHERE id = ?")
-        .bind(decision, decision, workflow.id)
+      env.DB.prepare("UPDATE workflow_runs SET status = ?, finished_at = CASE WHEN ? = 'rejected' THEN CURRENT_TIMESTAMP ELSE finished_at END WHERE id = ? AND EXISTS (SELECT 1 FROM projects p WHERE p.id = workflow_runs.project_id AND p.organization_id = ?)")
+        .bind(decision, decision, workflow.id, user.organization_id)
     ];
     if (decision === "rejected") {
       statements.push(env.DB.prepare(
-        "UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'pending'"
-      ).bind(workflow.id));
+        "UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE status = 'pending' AND id IN (SELECT ws.task_id FROM workflow_steps ws JOIN workflow_runs wr ON wr.id = ws.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE ws.workflow_run_id = ? AND p.organization_id = ?)"
+      ).bind(workflow.id, user.organization_id));
       statements.push(env.DB.prepare(
-        "UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'pending'"
-      ).bind(workflow.id));
+        "UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM workflow_runs wr JOIN projects p ON p.id = wr.project_id WHERE wr.id = workflow_steps.workflow_run_id AND p.organization_id = ?)"
+      ).bind(workflow.id, user.organization_id));
     }
     await env.DB.batch(statements);
     await audit(env, "workflow." + decision, user.id, "success", user.organization_id, "user");
@@ -1641,9 +1641,14 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       ).bind(user.organization_id).first<{ count: number }>();
       if ((owners?.count || 0) <= 1) return json({ error: "The organization must retain at least one active Owner." }, 409);
     }
-    await env.DB.prepare(
-      "UPDATE memberships SET role = ?, status = ? WHERE user_id = ? AND organization_id = ?"
-    ).bind(nextRole, nextStatus, target.id, user.organization_id).run();
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE memberships SET role = ?, status = ? WHERE user_id = ? AND organization_id = ?"
+      ).bind(nextRole, nextStatus, target.id, user.organization_id),
+      env.DB.prepare(
+        "DELETE FROM auth_sessions WHERE user_id = ? AND organization_id = ? AND ? <> 'active'"
+      ).bind(target.id, user.organization_id, nextStatus)
+    ]);
     await audit(env, "security.member.update", user.id, "success", user.organization_id, "user");
     return json({ success: true, member: { id: target.id, role: nextRole, status: nextStatus } });
   }

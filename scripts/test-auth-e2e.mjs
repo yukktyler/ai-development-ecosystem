@@ -157,6 +157,47 @@ try {
     "credential creation response must never expose encrypted secret material");
   assert.equal(JSON.stringify(credentialCreate.data).includes("sk-test-credential-never-call"), false,
     "credential creation response must never echo the submitted API key");
+  const invalidProviderEndpoints = [
+    "http://example.com",
+    "https://localhost",
+    "https://service.local",
+    "https://127.0.0.1",
+    "https://10.0.0.1",
+    "https://192.168.1.10",
+    "https://169.254.169.254",
+    "https://172.16.0.1",
+    "https://[::1]",
+    "https://user:password@example.com",
+    "https://example.com:8443",
+    "https://example.com/?token=secret",
+    "https://example.com/#fragment"
+  ];
+  for (let index = 0; index < invalidProviderEndpoints.length; index++) {
+    expectStatus(await request("/api/providers/credentials", {
+      method: "POST", cookie: ownerCookie,
+      body: {
+        providerId: "microsoft_phi",
+        label: `Rejected Endpoint ${index + 1}`,
+        apiKey: "fake-provider-key",
+        apiBaseUrl: invalidProviderEndpoints[index]
+      }
+    }), 400, `reject unsafe custom provider endpoint ${index + 1}`);
+  }
+  const safeEndpointCredential = await request("/api/providers/credentials", {
+    method: "POST", cookie: ownerCookie,
+    body: {
+      providerId: "microsoft_phi",
+      label: "E2E Safe Custom Endpoint",
+      apiKey: "fake-provider-key",
+      apiBaseUrl: "https://example.com/v1/"
+    }
+  });
+  expectStatus(safeEndpointCredential, 201, "accept valid public HTTPS custom endpoint");
+  assert.equal(safeEndpointCredential.data.credential.api_base_url, "https://example.com/v1");
+  expectStatus(await request(`/api/providers/credentials/${safeEndpointCredential.data.credential.id}`, {
+    method: "DELETE", cookie: ownerCookie
+  }), 200, "delete custom endpoint test credential");
+
   const firstOrgCredentials = await request("/api/providers/credentials", { cookie: ownerCookie });
   expectStatus(firstOrgCredentials, 200, "first organization reads its provider credentials");
   assert.equal(firstOrgCredentials.data.credentials.length, 1);

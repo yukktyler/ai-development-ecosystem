@@ -59,6 +59,8 @@ jobs:
         run: npm run test:execution-tenant-isolation
       - name: Verify execution state organization integrity
         run: npm run test:execution-state-org-integrity
+      - name: Verify atomic last-owner protection
+        run: npm run test:last-owner-atomicity
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
@@ -96,7 +98,7 @@ jobs:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
         run: |
           set -euo pipefail
-          expected_release="execution-state-org-integrity-20261226-0020"
+          expected_release="atomic-last-owner-protection-20261226-0021"
           deployed=""
           for attempt in {1..24}; do
             health="$(curl -fsS "$WORKER_URL/api/health" || true)"

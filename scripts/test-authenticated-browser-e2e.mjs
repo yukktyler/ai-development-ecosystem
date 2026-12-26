@@ -135,6 +135,17 @@ try {
     await page.locator("#login-username").fill(fixture.username);
     await page.locator("#login-password").fill(fixture.password);
     await page.locator("#login-form button[type='submit']").click();
+    await page.waitForFunction(() => {
+      const dashboard = document.querySelector("#dashboard");
+      const organizationField = document.querySelector("#login-organization-field");
+      return (dashboard && !dashboard.classList.contains("hidden")) ||
+        (organizationField && !organizationField.classList.contains("hidden"));
+    }, null, { timeout: 15000 });
+    const organizationFieldVisible = await page.locator("#login-organization-field").evaluate(element => !element.classList.contains("hidden"));
+    if (organizationFieldVisible) {
+      await page.locator("#login-organization").selectOption({ index: 0 });
+      await page.locator("#login-form button[type='submit']").click();
+    }
     await page.locator("#dashboard:not(.hidden)").waitFor({ state: "visible", timeout: 15000 });
     const securityButtonHidden = await page.locator("#open-security").evaluate(element => element.hidden);
     assert.equal(securityButtonHidden, fixture.role === "developer" || fixture.role === "viewer",

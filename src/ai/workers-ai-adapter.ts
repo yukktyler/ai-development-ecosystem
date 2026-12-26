@@ -25,6 +25,27 @@ const NEURON_RATES: Record<WorkersAiModelKey, { inputPerMillion: number; outputP
 const MAX_SNAPSHOT_AGE_MS = 5 * 60 * 1000;
 const FREE_DAILY_NEURON_LIMIT = 10000;
 const SAFETY_BUFFER_NEURONS = 1000;
+const MAX_WORKERS_AI_INPUT_BYTES = 1_048_576;
+
+/** Serialize a bounded provider payload before quota estimation or execution. */
+export function serializeWorkersAiInput(input: Record<string, unknown>): string {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new TypeError("Workers AI input must be an object.");
+  }
+  let serialized: string | undefined;
+  try {
+    serialized = JSON.stringify(input);
+  } catch {
+    throw new TypeError("Workers AI input must be serializable.");
+  }
+  if (typeof serialized !== "string") {
+    throw new TypeError("Workers AI input must be serializable.");
+  }
+  if (new TextEncoder().encode(serialized).byteLength > MAX_WORKERS_AI_INPUT_BYTES) {
+    throw new RangeError("Workers AI input exceeds the 1 MiB safety limit.");
+  }
+  return serialized;
+}
 
 export function estimateWorkersAiNeurons(
   modelKey: string,
@@ -98,15 +119,7 @@ export async function invokeWorkersAi(
   });
   if (!gate.allowed) throw new Error("AI_EXECUTION_BLOCKED:" + gate.code);
   if (!binding || typeof binding.run !== "function") throw new Error("WORKERS_AI_BINDING_UNAVAILABLE");
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("Workers AI input must be an object.");
-
-  let serializedInput: string;
-  try {
-    serializedInput = JSON.stringify(input);
-  } catch {
-    throw new TypeError("Workers AI input must be serializable.");
-  }
-  if (typeof serializedInput !== "string") throw new TypeError("Workers AI input must be serializable.");
+  const serializedInput = serializeWorkersAiInput(input);
   const estimatedNeurons = estimateWorkersAiNeurons(gate.modelKey, serializedInput, maxOutputTokens);
   const reservation = await reserveWorkersAiNeurons(database, snapshot, estimatedNeurons);
   if (!reservation.allowed || !reservation.reserved) {

@@ -59,7 +59,7 @@ function expectStatus(result, expected, label) {
     `${label}: expected HTTP ${expected}, received ${result.response.status}; body=${JSON.stringify(result.data)}`);
 }
 
-runWrangler(["d1", "migrations", "apply", "ai-development-ecosystem", "--local", "--yes"]);
+runWrangler(["d1", "migrations", "apply", "ai-development-ecosystem", "--local", "--force"]);
 const child = spawn("npm", [
   ...WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", "8787",
   "--var", `OWNER_BOOTSTRAP_KEY:${BOOTSTRAP_KEY}`,

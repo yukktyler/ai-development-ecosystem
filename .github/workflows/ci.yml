@@ -59,6 +59,8 @@ jobs:
         run: npm run test:agent-task-count-tenant-scope
       - name: Verify scheduled execution tenant scope
         run: npm run test:scheduled-execution-tenant-scope
+      - name: Verify database tenant integrity migration
+        run: npm run test:database-tenant-integrity
       - name: Verify atomic workflow approval transitions
         run: npm run test:workflow-approval-integrity
       - name: Verify execution tenant isolation

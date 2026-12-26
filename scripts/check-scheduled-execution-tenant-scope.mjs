@@ -24,6 +24,10 @@ assert.match(scheduled, /UPDATE workflow_steps[\s\S]*p\.organization_id = \?[\s\
   "scheduled dry-run step and workflow updates must verify the owning project organization");
 assert.match(scheduled, /\.bind\(preview, job\.workflow_run_id, job\.organization_id, job\.id, job\.organization_id\)/,
   "scheduled dry-run tenant predicates must bind the job organization");
+assert.match(scheduled, /WHERE EXISTS \(SELECT 1 FROM execution_attempts\s+WHERE id = \? AND organization_id = \?\s+AND execution_job_id = \? AND status = 'started'\)/,
+  "scheduled retry start events must verify attempt organization and owning execution job");
+assert.match(scheduled, /attemptId, job\.organization_id, job\.id\)/,
+  "scheduled retry start event must bind both organization and execution job identifiers");
 
 const retry = section("scheduleDueExecutionRetries", null);
 assert.match(retry, /UPDATE tasks[\s\S]*JOIN workflow_runs wr ON wr\.id = ws\.workflow_run_id JOIN projects p ON p\.id = wr\.project_id JOIN tasks t ON t\.id = ws\.task_id AND t\.project_id = p\.id[\s\S]*p\.organization_id = \?/,

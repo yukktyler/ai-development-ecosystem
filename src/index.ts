@@ -2323,9 +2323,12 @@ async function executeScheduledDryRunRetries(env: Env): Promise<void> {
          (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
          SELECT ?, ?, ?, ?, 'dry_run.started', 'info',
                 'Scheduled retry dry-run started; no AI provider will be called.', ?
-         WHERE EXISTS (SELECT 1 FROM execution_attempts WHERE id = ? AND status = 'started')`
+         WHERE EXISTS (SELECT 1 FROM execution_attempts
+                       WHERE id = ? AND organization_id = ?
+                         AND execution_job_id = ? AND status = 'started')`
       ).bind(crypto.randomUUID(), job.organization_id, job.id, job.workflow_run_id,
-        JSON.stringify({ attemptNumber, retryCount: job.retry_count, idempotencyKey, providerRequestSent: false }), attemptId),
+        JSON.stringify({ attemptNumber, retryCount: job.retry_count, idempotencyKey, providerRequestSent: false }),
+        attemptId, job.organization_id, job.id),
       env.DB.prepare(
         `UPDATE tasks SET status = 'review', output_json = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id IN (SELECT t.id FROM workflow_steps ws JOIN workflow_runs wr ON wr.id = ws.workflow_run_id JOIN projects p ON p.id = wr.project_id JOIN tasks t ON t.id = ws.task_id AND t.project_id = p.id WHERE wr.id = ? AND p.organization_id = ?)

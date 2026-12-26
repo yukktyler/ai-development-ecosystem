@@ -134,22 +134,21 @@ try {
     await page.locator("#login-panel:not(.hidden)").waitFor();
     await page.locator("#login-username").fill(fixture.username);
     await page.locator("#login-password").fill(fixture.password);
+    const loginResponsePromise = page.waitForResponse(response =>
+      response.url().endsWith("/api/auth/login") && response.request().method() === "POST", { timeout: 20000 });
     await page.locator("#login-form button[type='submit']").click();
-    await page.waitForFunction(() => {
-      const dashboard = document.querySelector("#dashboard");
-      const organizationField = document.querySelector("#login-organization-field");
-      const authMessage = document.querySelector("#auth-message")?.textContent?.trim() || "";
-      return (dashboard && !dashboard.classList.contains("hidden")) ||
-        (organizationField && !organizationField.classList.contains("hidden")) ||
-        (authMessage && authMessage !== "Signing in…");
-    }, null, { timeout: 15000 });
-    const authError = await page.locator("#auth-message").innerText();
-    assert.ok(!authError || authError === "Signing in…" || authError === "Choose a workspace, then sign in again.",
-      `${fixture.role}: login failed: ${authError}`);
-    const organizationFieldVisible = await page.locator("#login-organization-field").evaluate(element => !element.classList.contains("hidden"));
-    if (organizationFieldVisible) {
+    const loginResponse = await loginResponsePromise;
+    const loginBody = await loginResponse.json();
+    assert.equal(loginResponse.status(), 200, `${fixture.role}: login API failed: ${JSON.stringify(loginBody)}`);
+    if (loginBody.requiresOrganizationSelection) {
+      await page.locator("#login-organization-field:not(.hidden)").waitFor({ timeout: 10000 });
       await page.locator("#login-organization").selectOption({ index: 0 });
+      const selectedLogin = page.waitForResponse(response =>
+        response.url().endsWith("/api/auth/login") && response.request().method() === "POST", { timeout: 20000 });
       await page.locator("#login-form button[type='submit']").click();
+      const selectedResponse = await selectedLogin;
+      const selectedBody = await selectedResponse.json();
+      assert.equal(selectedResponse.status(), 200, `${fixture.role}: workspace login failed: ${JSON.stringify(selectedBody)}`);
     }
     await page.locator("#dashboard:not(.hidden)").waitFor({ state: "visible", timeout: 15000 });
     const securityButtonHidden = await page.locator("#open-security").evaluate(element => element.hidden);

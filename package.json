@@ -43,7 +43,8 @@
     "test:unified-model-router": "node scripts/test-unified-model-router.mjs",
     "test:unified-registry": "node scripts/test-unified-registry.mjs",
     "test:unified-collaboration": "node scripts/test-unified-collaboration-engine.mjs && node scripts/check-unified-collaboration-engine.mjs",
-    "test:browser-e2e": "node scripts/test-authenticated-browser-e2e.mjs"
+    "test:browser-e2e": "node scripts/test-authenticated-browser-e2e.mjs",
+    "test:provider-endpoint": "node scripts/test-provider-endpoint.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

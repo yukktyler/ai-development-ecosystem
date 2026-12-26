@@ -32,6 +32,8 @@ jobs:
         run: npm run test:i18n
       - name: Enforce prohibited-script policy across the repository
         run: npm run test:no-thai
+      - name: Verify provider endpoint URL safety and disabled outbound adapters
+        run: npm run test:provider-endpoint
       - name: Verify free-tier Workers AI catalog safety
         run: npm run test:workers-ai-catalog
       - name: Verify unified public AI model catalog

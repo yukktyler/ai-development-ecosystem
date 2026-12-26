@@ -72,7 +72,7 @@ The current release status must always be evaluated against the latest `main` SH
 
 A successful pull-request check or an earlier successful Main deployment does not verify a newer Main commit. Do not report a release as complete until all release invariants in this README have been checked on the same SHA.
 
-The CI pipeline now also runs a deployed Chromium browser smoke suite after a Main deployment. It checks the public login shell, security headers, initialized auth status, exact Worker release identity, supported locale options, prohibited-script policy, JavaScript runtime errors, and horizontal overflow at mobile-web and desktop-web viewport sizes. This automated browser smoke is not a full authenticated application journey and is not physical-device testing.
+The CI pipeline runs authenticated browser journeys against an isolated local D1 database, including Owner bootstrap, authenticated assistant use, project creation, provider catalog navigation, workflow navigation, logout, responsive-width checks, Thai-script detection, and JavaScript runtime-error checks. It also runs a deployed Chromium smoke suite after a Main deployment. These automated browser tests are not a full UX review and are not physical-device testing.
 
 ### What is implemented
 
@@ -81,12 +81,12 @@ The CI pipeline now also runs a deployed Chromium browser smoke suite after a Ma
 - Public model catalog and unified registry/explorer foundations. Catalog entries remain catalog-only unless separately and safely enabled.
 - Deterministic task planning, routing previews, durable task state, dependency/context handoff, sequential specialist coordination, mechanical quality checks, and workspace manifest foundations.
 - Workers AI adapter and quota-reservation/preflight foundations, tested without production inference.
-- CI checks for Thai-script prohibition, localization dictionary integrity, execution safety, tenant boundaries, and protected production endpoints.
+- CI checks for Thai-script prohibition, localization dictionary integrity, provider endpoint URL safety, execution safety, tenant boundaries, authenticated browser journeys, and protected production endpoints.
 
 ### Remaining work and hard blockers
 
-1. **Authenticated browser E2E and UX review:** complete real browser-based journeys across the full application, including responsive/mobile browser behavior. Current CI validates the Worker/API and protected endpoints; it does not constitute a complete browser UI review. No physical iPhone test is claimed.
-2. **Independent security review:** obtain a separate review of credential handling, mutation boundaries, scheduled execution, concurrency, tenant isolation, and any future execution runtime. Before introducing outbound custom endpoints, implement and review DNS resolution/rebinding defenses.
+1. **Authenticated browser E2E and UX review:** automated Owner journeys now cover the primary bootstrap, assistant, project, provider catalog, workflow navigation, and logout paths on mobile and desktop browser viewports. Remaining work is broader role-by-role journeys, full application UX review, accessibility review, and real-world usability feedback. No physical iPhone test is claimed.
+2. **Independent security review:** obtain a separate review of credential handling, mutation boundaries, scheduled execution, concurrency, tenant isolation, and any future execution runtime. Provider/repository URL syntax validation now rejects IP literals, local/reserved hostnames, malformed hosts, credentials, query strings, fragments, and non-HTTPS schemes. This is not DNS resolution or rebinding protection; no outbound custom-endpoint requests are enabled. Any future connector must resolve, reject non-public addresses, and pin the validated address at connection time before it can be enabled.
 3. **Production-isolated project executor:** design and build a sandbox with resource limits, network and secret isolation, cancellation, timeouts/retries, artifact handling, and auditability. Keep it disabled until security-reviewed and any cost is explicitly approved. Cloudflare Containers are not a free Workers feature; no paid container service is enabled.
 4. **Real AI inference:** remains globally locked. The production assistant route does not call a model, and the specialist coordinator is not wired to a production execution route. Do not enable inference until an authoritative, sufficiently fresh quota signal and fail-closed enforcement are available **and** the Owner explicitly approves free-only inference. No paid fallback is allowed.
 5. **Quota assurance:** current reservation/preflight logic is not proof of real-time billable quota. Delayed or sampled usage data cannot safely guarantee a no-overage ceiling; keep the gate closed rather than infer available quota.

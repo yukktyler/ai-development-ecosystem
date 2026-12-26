@@ -2103,7 +2103,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "assistant-task-planning-orchestrator-20261226-0014"
+        releaseId: "organization-scoped-membership-status-20261226-0016"
       });
     } catch {
       return json({

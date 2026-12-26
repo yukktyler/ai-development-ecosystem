@@ -94,7 +94,15 @@ try {
       await page.locator("#login-username").fill(OWNER_USERNAME);
       await page.locator("#login-password").fill(OWNER_PASSWORD);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await page.locator("#dashboard:not(.hidden)").waitFor({ state: "visible", timeout: 15000 });
+      await page.waitForFunction(() =>
+        !document.querySelector("#dashboard")?.classList.contains("hidden") ||
+        Boolean(document.querySelector("#auth-message")?.textContent?.trim()), null, { timeout: 15000 });
+      if (await page.locator("#login-organization-field").isVisible()) {
+        await page.locator("#login-organization").selectOption({ index: 0 });
+        await page.getByRole("button", { name: "Sign in" }).click();
+      }
+      await page.locator("#dashboard:not(.hidden)").waitFor({ state: "visible", timeout: 15000 })
+        .catch(async error => { throw new Error("Desktop Owner login failed: " + await page.locator("#auth-message").innerText() + "; " + error.message); });
       await page.locator("#open-workflows").click();
       await page.locator("#workflows-center:not(.hidden)").waitFor();
       await page.locator("#workflow-form").waitFor();

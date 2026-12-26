@@ -345,6 +345,12 @@
       "Page": "ទំព័រ",
       "Page 1 of 1": "ទំព័រ 1 នៃ 1",
     },
+      "Unified AI routing": "ការបញ្ជូនការងារ AI រួម",
+      "Requested modality:": "ប្រភេទសមត្ថភាពដែលត្រូវការ៖",
+      "catalog models": "Models ក្នុងកាតាឡុក",
+      "No enabled free model supports this modality.": "មិនមាន Free Model ដែលបានបើក និងគាំទ្រប្រភេទនេះទេ។",
+      "Catalog candidates": "Models ដែលអាចពិចារណាពីកាតាឡុក",
+      "Routing is a preview only. No provider calls or AI execution are allowed.": "ការបញ្ជូននេះគ្រាន់តែជាការមើលជាមុនប៉ុណ្ណោះ។ មិនអនុញ្ញាតឱ្យហៅ Provider ឬដំណើរការ AI ទេ។",
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
       "Autonomous software engineering platform":"自主软件工程平台","Build with an":"与","AI team.":"AI 团队一起构建。",
@@ -679,6 +685,12 @@
       "Modality": "模态",
       "Page": "页",
       "Page 1 of 1": "第 1 页，共 1 页",
+      "Unified AI routing": "统一 AI 路由",
+      "Requested modality:": "请求的模态：",
+      "catalog models": "目录模型",
+      "No enabled free model supports this modality.": "没有已启用的免费模型支持此模态。",
+      "Catalog candidates": "目录候选模型",
+      "Routing is a preview only. No provider calls or AI execution are allowed.": "路由仅为预览。当前不允许调用提供商或执行 AI。",
     }
   };
   const supported = new Set(["en","km","zh"]);
@@ -691,6 +703,7 @@
     if (exact !== undefined) return exact;
     if (current === "en") return text;
     const patterns = [
+      [/^(\\d+) catalog models$/, (count) => current === "km" ? count + " Models ក្នុងកាតាឡុក" : count + " 个目录模型"],
       [/^(\d+) models$/, (count) => current === "km" ? count + " Models" : count + " 个模型"],
       [/^Page (\d+) of (\d+)$/, (page, total) => current === "km" ? "ទំព័រ " + page + " នៃ " + total : "第 " + page + " 页，共 " + total + " 页"],
       [/^Specialist workflow$/, () => current === "km" ? "លំហូរការងារ Specialist" : "专家工作流程"],

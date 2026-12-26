@@ -4,7 +4,7 @@ import { rmSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
-const BASE_URL = "http://127.0.0.1:8787";
+const BASE_URL = "http://127.0.0.1:8788";
 const BOOTSTRAP_KEY = "local-browser-only-bootstrap-key";
 const OWNER_USERNAME = "browser_owner";
 const OWNER_PASSWORD = "Browser-Owner-Test-Password-2026";
@@ -49,11 +49,11 @@ async function assertResponsive(page, name) {
 rmSync(".wrangler/state", { recursive: true, force: true });
 runWrangler(["d1", "migrations", "apply", "ai-development-ecosystem", "--local", "--force"]);
 const worker = spawn("npm", [
-  ...WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", "8787",
+  ...WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", "8788",
   "--var", `OWNER_BOOTSTRAP_KEY:${BOOTSTRAP_KEY}`,
   "--var", `CREDENTIAL_ENCRYPTION_KEY:${CREDENTIAL_KEY}`,
   "--log-level", "error"
-], { stdio: "ignore", env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } });
+], { detached: process.platform !== "win32", stdio: "ignore", env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } });
 
 const browser = await chromium.launch({ headless: true });
 const runtimeErrors = [];
@@ -114,6 +114,6 @@ try {
 } finally {
   await context.close();
   await browser.close();
-  worker.kill("SIGTERM");
+  try { if (worker.pid && process.platform !== "win32") process.kill(-worker.pid, "SIGTERM"); else worker.kill("SIGTERM"); } catch { worker.kill("SIGTERM"); }
   await Promise.race([new Promise(resolve => worker.once("exit", resolve)), delay(5000)]);
 }

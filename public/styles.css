@@ -263,3 +263,10 @@ button{border:0;border-radius:14px;padding:13px 18px;background:linear-gradient(
 .assistant-routing-candidates li strong{color:#e5edf7;font-size:10px;overflow-wrap:anywhere}
 .assistant-routing-candidates li span{color:#829bb6;font-size:9px;overflow-wrap:anywhere}
 .assistant-routing-note{margin:3px 0 0;color:#7f93ab;font-size:9px}
+
+.assistant-collaboration-preview{display:grid;gap:7px;margin:10px 0;padding:10px 11px;border:1px solid #34516a;border-radius:10px;background:#101d2c}
+.assistant-collaboration-preview>strong{color:#dceaff;font-size:11px}
+.assistant-collaboration-preview>span{color:#e5c57d;font-size:9px;font-weight:700}
+.assistant-collaboration-preview>p{margin:0;color:#a8bad0;font-size:10px}
+.assistant-collaboration-checks{display:grid;gap:4px;margin:0;padding-left:18px;color:#a8bad0;font-size:9px}
+.assistant-collaboration-workspace{padding-top:5px;border-top:1px solid #263a52}

@@ -352,6 +352,11 @@
       "No enabled free model supports this modality.": "មិនមាន Free Model ដែលបានបើក និងគាំទ្រប្រភេទនេះទេ។",
       "Catalog candidates": "Models ដែលអាចពិចារណាពីកាតាឡុក",
       "Routing is a preview only. No provider calls or AI execution are allowed.": "ការបញ្ជូននេះគ្រាន់តែជាការមើលជាមុនប៉ុណ្ណោះ។ មិនអនុញ្ញាតឱ្យហៅ Provider ឬដំណើរការ AI ទេ។",
+      "Multi-AI collaboration": "ការសហការរវាង AI ច្រើន",
+      "Planning preview · execution locked": "ការមើលផែនការជាមុន · ការដំណើរការត្រូវបានចាក់សោ",
+      "Quality control": "ការត្រួតពិនិត្យគុណភាព",
+      "Unified workspace: ": "Workspace រួម៖ ",
+      "Final semantic review is still required.": "នៅតែត្រូវការការត្រួតពិនិត្យខ្លឹមសារចុងក្រោយ។",
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -695,6 +700,11 @@
       "No enabled free model supports this modality.": "没有已启用的免费模型支持此模态。",
       "Catalog candidates": "目录候选模型",
       "Routing is a preview only. No provider calls or AI execution are allowed.": "路由仅为预览。当前不允许调用提供商或执行 AI。",
+      "Multi-AI collaboration": "多 AI 协作",
+      "Planning preview · execution locked": "规划预览 · 执行已锁定",
+      "Quality control": "质量控制",
+      "Unified workspace: ": "统一工作区：",
+      "Final semantic review is still required.": "仍需进行最终语义审核。",
     }
   };
   const supported = new Set(["en","km","zh"]);

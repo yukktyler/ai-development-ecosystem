@@ -1870,6 +1870,7 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     if ((recent?.count || 0) >= 20) return json({ error: "Message limit reached. Please wait a minute and try again." }, 429);
 
     let currentConversationId = conversationId;
+    let createdConversation = false;
     if (currentConversationId) {
       const existing = await env.DB.prepare(
         "SELECT id FROM assistant_conversations WHERE id = ? AND organization_id = ?"
@@ -1880,6 +1881,7 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       await env.DB.prepare(
         "INSERT INTO assistant_conversations (id, organization_id, created_by, title) VALUES (?, ?, ?, ?)"
       ).bind(currentConversationId, user.organization_id, user.id, content.replace(/\s+/g, " ").slice(0, 72)).run();
+      createdConversation = true;
     }
 
     const modelCatalogResult = await env.DB.prepare(
@@ -1920,30 +1922,49 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       env.DB.prepare(
         `INSERT INTO assistant_task_runs
          (id, organization_id, conversation_id, status, execution_gate_json, provider_calls_allowed, paid_fallback_allowed)
-         VALUES (?, ?, ?, 'paused', ?, 0, 0)`
-      ).bind(planId, user.organization_id, currentConversationId, JSON.stringify(executionGate)),
+         SELECT ?, ?, ?, 'paused', ?, 0, 0
+         WHERE EXISTS (SELECT 1 FROM assistant_messages WHERE id = ? AND organization_id = ? AND role = 'user')`
+      ).bind(planId, user.organization_id, currentConversationId, JSON.stringify(executionGate), userMessageId, user.organization_id),
       ...orchestration.tasks.map(task => env.DB.prepare(
         `INSERT INTO assistant_task_steps
          (id, task_run_id, organization_id, task_order, specialist, objective, deliverable, depends_on_json, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'blocked')`
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'blocked'
+         WHERE EXISTS (SELECT 1 FROM assistant_task_runs WHERE id = ? AND organization_id = ?)`
       ).bind(task.taskId, planId, user.organization_id, task.order, task.specialist,
-        task.objective, task.deliverable, JSON.stringify(task.dependsOn)))
+        task.objective, task.deliverable, JSON.stringify(task.dependsOn), planId, user.organization_id))
     ];
-    await env.DB.batch([
+    const writeResults = await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status) VALUES (?, ?, ?, 'user', ?, 'received')"
-      ).bind(userMessageId, currentConversationId, user.organization_id, content),
+        `INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status)
+         SELECT ?, ?, ?, 'user', ?, 'received'
+         WHERE (SELECT COUNT(*) FROM assistant_messages WHERE organization_id = ? AND role = 'user' AND created_at >= datetime('now', '-1 minute')) < 20`
+      ).bind(userMessageId, currentConversationId, user.organization_id, content, user.organization_id),
       env.DB.prepare(
-        "INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status) VALUES (?, ?, ?, 'assistant', ?, 'blocked')"
-      ).bind(assistantMessageId, currentConversationId, user.organization_id, reply),
+        `INSERT INTO assistant_messages (id, conversation_id, organization_id, role, content, status)
+         SELECT ?, ?, ?, 'assistant', ?, 'blocked'
+         WHERE EXISTS (SELECT 1 FROM assistant_messages WHERE id = ? AND organization_id = ? AND role = 'user')`
+      ).bind(assistantMessageId, currentConversationId, user.organization_id, reply, userMessageId, user.organization_id),
       env.DB.prepare(
-        "INSERT INTO assistant_task_plans (id, organization_id, conversation_id, user_message_id, assistant_message_id, plan_json) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(planId, user.organization_id, currentConversationId, userMessageId, assistantMessageId, JSON.stringify(persistedPlan)),
+        `INSERT INTO assistant_task_plans (id, organization_id, conversation_id, user_message_id, assistant_message_id, plan_json)
+         SELECT ?, ?, ?, ?, ?, ?
+         WHERE EXISTS (SELECT 1 FROM assistant_messages WHERE id = ? AND organization_id = ? AND role = 'user')`
+      ).bind(planId, user.organization_id, currentConversationId, userMessageId, assistantMessageId, JSON.stringify(persistedPlan), userMessageId, user.organization_id),
       env.DB.prepare(
-        "UPDATE assistant_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ?"
-      ).bind(currentConversationId, user.organization_id),
+        `UPDATE assistant_conversations SET updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND organization_id = ?
+           AND EXISTS (SELECT 1 FROM assistant_messages WHERE id = ? AND organization_id = ? AND role = 'user')`
+      ).bind(currentConversationId, user.organization_id, userMessageId, user.organization_id),
       ...taskRunStatements
     ]);
+    if ((writeResults[0]?.meta?.changes || 0) !== 1) {
+      if (createdConversation) {
+        await env.DB.prepare(
+          `DELETE FROM assistant_conversations WHERE id = ? AND organization_id = ?
+           AND NOT EXISTS (SELECT 1 FROM assistant_messages WHERE conversation_id = assistant_conversations.id AND organization_id = assistant_conversations.organization_id)`
+        ).bind(currentConversationId, user.organization_id).run();
+      }
+      return json({ error: "Message limit reached. Please wait a minute and try again." }, 429);
+    }
     await audit(env, "assistant.message.received", user.id, "success", user.organization_id, "user");
     return json({
       success: true,
@@ -2130,7 +2151,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "atomic-last-owner-protection-20261226-0021"
+        releaseId: "assistant-message-rate-limit-atomicity-20261226-0022"
       });
     } catch {
       return json({

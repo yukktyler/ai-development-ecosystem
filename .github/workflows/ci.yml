@@ -59,6 +59,8 @@ jobs:
         run: npm run test:execution-tenant-isolation
       - name: Verify execution state organization integrity
         run: npm run test:execution-state-org-integrity
+      - name: Verify assistant message rate limit atomicity
+        run: npm run test:assistant-message-rate-limit-atomicity
       - name: Verify atomic last-owner protection
         run: npm run test:last-owner-atomicity
       - name: Smoke-test production Worker endpoints

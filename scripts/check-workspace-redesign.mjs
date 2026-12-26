@@ -48,4 +48,4 @@ assert.match(css, /data-theme="light"/);
 assert.match(i18n, /"Code Workspace":"កន្លែងធ្វើការកូដ"/);
 assert.match(i18n, /"AI Teams":"ក្រុម AI"/);
 assert.match(i18n, /"Automation":"ស្វ័យប្រវត្តិកម្ម"/);
-\nconsole.log("✓ AI Command Center × Liquid Glass shell preserves existing controls, access boundaries, Khmer/Chinese localization, responsive behavior and execution safeguards.");
+console.log("✓ AI Command Center × Liquid Glass shell preserves existing controls, access boundaries, Khmer/Chinese localization, responsive behavior and execution safeguards.");

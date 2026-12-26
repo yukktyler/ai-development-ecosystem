@@ -1657,6 +1657,10 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       ).bind(user.organization_id).first<{ count: number }>();
       if ((owners?.count || 0) <= 1) return json({ error: "The organization must retain at least one active Owner." }, 409);
     }
+    console.log("MEMBER_UPDATE_E2E_DIAGNOSTIC", {
+      targetId: target.id, actorId: user.id, organizationId: user.organization_id,
+      targetRole: target.role, targetStatus: target.status, nextRole, nextStatus, protectLastOwner
+    });
     let update: D1Result[];
     try {
       update = await env.DB.batch([

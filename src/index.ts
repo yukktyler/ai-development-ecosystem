@@ -1682,7 +1682,14 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       throw new Error("Could not update member safely.");
     }
     if ((update[0]?.meta?.changes || 0) !== 1) {
-      return json({ error: "The organization must retain at least one active Owner. This membership was not changed." }, 409);
+      return json({
+        error: "The organization must retain at least one active Owner. This membership was not changed.",
+        diagnostic: {
+          targetId: target.id, actorId: user.id, organizationId: user.organization_id,
+          targetRole: target.role, targetStatus: target.status, nextRole, nextStatus,
+          protectLastOwner, changed: update[0]?.meta?.changes ?? null
+        }
+      }, 409);
     }
     await audit(env, "security.member.update", user.id, "success", user.organization_id, "user");
     return json({ success: true, member: { id: target.id, role: nextRole, status: nextStatus } });

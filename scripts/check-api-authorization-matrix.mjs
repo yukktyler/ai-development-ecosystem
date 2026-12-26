@@ -5,9 +5,9 @@ const source = readFileSync("src/index.ts", "utf8");
 
 function section(startName, endName) {
   const start = source.indexOf(`async function ${startName}(`);
-  const end = endName
-    ? source.indexOf(`\nasync function ${endName}(`, start + 10)
-    : source.length;
+  const asyncEnd = endName ? source.indexOf(`\nasync function ${endName}(`, start + 10) : -1;
+  const syncEnd = endName ? source.indexOf(`\nfunction ${endName}(`, start + 10) : -1;
+  const end = endName ? (asyncEnd >= 0 ? asyncEnd : syncEnd) : source.length;
   assert.ok(start >= 0 && end > start, `${startName} handler must exist`);
   return source.slice(start, end);
 }

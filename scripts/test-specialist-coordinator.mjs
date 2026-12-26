@@ -24,8 +24,8 @@ const gate = {
   paidFallbackAllowed: false
 };
 const received = [];
-const result = await coordinateAssistantTasks(graph, gate, async ({ task, context, provider, modelKey }) => {
-  received.push({ specialist: task.specialist, context, provider, modelKey });
+const result = await coordinateAssistantTasks(graph, gate, async ({ task, context, provider, modelKey, signal, idempotencyKey }) => {
+  received.push({ specialist: task.specialist, context, provider, modelKey, signal, idempotencyKey });
   return task.order === 1 ? "Verified source findings" :
     task.order === 2 ? "Analysis of verified source findings" : "Final answer grounded in analysis";
 });
@@ -38,6 +38,7 @@ assert.equal(received[1].context.dependencyResults[0].result, "Verified source f
 assert.equal(received[2].context.dependencyResults[0].result, "Analysis of verified source findings");
 assert.ok(received.every(item => item.provider === "cloudflare_workers_ai"));
 assert.ok(received.every(item => item.modelKey === gate.modelKey));
+assert.ok(received.every(item => item.idempotencyKey));
 assert.equal(result.graph.providerCallsAllowed, false);
 assert.equal(result.graph.paidFallbackAllowed, false);
 
@@ -55,14 +56,23 @@ const failed = await coordinateAssistantTasks(graph, gate, async () => {
   failedCalls++;
   if (failedCalls === 2) throw new Error("mock failure");
   return "first specialist result";
-});
+}, { maxAttempts: 1 });
 assert.equal(failed.completed, false);
 assert.equal(failed.graph.status, "failed");
 assert.equal(failed.graph.tasks[1].status, "failed");
 assert.equal(failed.failedTaskId, planId + ":task:2");
-assert.equal(failedCalls, 2);
+assert.equal(failedCalls, 1);
 assert.equal(failed.graph.providerCallsAllowed, false);
 assert.equal(failed.graph.paidFallbackAllowed, false);
+
+let retryCalls = 0;
+const retried = await coordinateAssistantTasks(graph, gate, async () => {
+  retryCalls++;
+  if (retryCalls === 1) throw new Error("transient mock failure");
+  return "success after retry";
+}, { maxAttempts: 2, retryDelayMs: 0 });
+assert.equal(retryCalls, 2);
+assert.equal(retried.graph.tasks[0].status, "succeeded");
 
 await assert.rejects(
   coordinateAssistantTasks(graph, { ...gate, paidFallbackAllowed: true }, async () => "bad"),
@@ -70,6 +80,23 @@ await assert.rejects(
 );
 const invalidOutput = await coordinateAssistantTasks(graph, gate, async () => "x".repeat(20001));
 assert.equal(invalidOutput.completed, false);
-assert.equal(invalidOutput.blockedReason, "SPECIALIST_EXECUTION_FAILED");
+assert.equal(invalidOutput.blockedReason, "SPECIALIST_OUTPUT_INVALID");
 assert.equal(invalidOutput.graph.tasks[0].status, "failed");
-console.log("✓ Sequential specialist coordination passes dependency outputs, stops on failure, and fails closed without a free-only gate.");
+
+const timedOut = await coordinateAssistantTasks(graph, gate, async ({ signal }) => new Promise((resolve, reject) => {
+  signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+}), { timeoutMs: 100, maxAttempts: 1 });
+assert.equal(timedOut.blockedReason, "SPECIALIST_TIMEOUT");
+assert.equal(timedOut.graph.tasks[0].failureCode, "SPECIALIST_TIMEOUT");
+
+const controller = new AbortController();
+controller.abort();
+let cancelledCalls = 0;
+const cancelled = await coordinateAssistantTasks(graph, gate, async () => {
+  cancelledCalls++;
+  return "must not run";
+}, { signal: controller.signal });
+assert.equal(cancelled.blockedReason, "SPECIALIST_EXECUTION_CANCELLED");
+assert.equal(cancelledCalls, 0);
+
+console.log("✓ Sequential specialist coordination enforces free-only gates, bounded retries/timeouts, cancellation, idempotency keys and output limits.");

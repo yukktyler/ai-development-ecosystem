@@ -2127,7 +2127,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "execution-tenant-boundaries-20261226-0019"
+        releaseId: "execution-state-org-integrity-20261226-0020"
       });
     } catch {
       return json({

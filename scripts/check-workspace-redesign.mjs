@@ -26,7 +26,7 @@ for (const page of ["overview","assistant","models","providers","projects","agen
   assert.ok(shell.includes(`data-page="${page}"`), `Missing navigation page: ${page}`);
 }
 for (const id of ["open-providers","open-projects","open-agents","open-workflows","open-security","open-usage"]) {
-  assert.ok(app.includes(`$${"("}"${id}"${")"}`) || app.includes(`$${"("}'${id}'${")"}`), `Existing module action #${id} must remain`);
+  assert.ok(app.includes('$("' + id + '")') || app.includes("$(\'" + id + "\')"), `Existing module action #${id} must remain`);
 }
 assert.match(shell, /identitySlot\.append\(byId\("user-handle"\)\)/);
 assert.match(shell, /append\(byId\("logout"\)\)/);

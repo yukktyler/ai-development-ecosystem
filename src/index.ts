@@ -176,7 +176,7 @@ async function currentUser(request: Request, env: Env): Promise<UserRow | null> 
      FROM auth_sessions s
      JOIN users u ON u.id = s.user_id
      JOIN memberships m ON m.user_id = u.id
-     WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active'
+     WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active' AND m.status = 'active'
      ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END
      LIMIT 1`
   ).bind(await digest(token), new Date().toISOString()).first<UserRow>();
@@ -1549,7 +1549,7 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
   if (path === "/api/security" && request.method === "GET") {
     const [members, sessions, logs] = await Promise.all([
       env.DB.prepare(
-        "SELECT u.id, u.username, u.display_name, u.status, u.created_at, m.role, " +
+        "SELECT u.id, u.username, u.display_name, CASE WHEN u.status <> 'active' THEN u.status ELSE m.status END AS status, u.created_at, m.role, " +
         "(SELECT COUNT(*) FROM auth_sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS active_sessions " +
         "FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? " +
         "ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'developer' THEN 2 ELSE 3 END, u.username"
@@ -1618,7 +1618,7 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
     const body = await readJson(request);
     if (!body) return json({ error: "Invalid JSON request" }, 400);
     const target = await env.DB.prepare(
-      "SELECT u.id, u.status, m.role FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.id = ? AND m.organization_id = ?"
+      "SELECT u.id, m.status, m.role FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.id = ? AND m.organization_id = ?"
     ).bind(memberMatch[1], user.organization_id).first<{ id: string; status: string; role: string }>();
     if (!target) return json({ error: "Member not found" }, 404);
     const nextRole = body.role === undefined ? target.role : body.role;
@@ -1638,15 +1638,13 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
     }
     if (target.role === "owner" && target.status === "active" && (nextRole !== "owner" || nextStatus !== "active")) {
       const owners = await env.DB.prepare(
-        "SELECT COUNT(*) AS count FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.role = 'owner' AND u.status = 'active'"
+        "SELECT COUNT(*) AS count FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.role = 'owner' AND m.status = 'active' AND u.status = 'active'"
       ).bind(user.organization_id).first<{ count: number }>();
       if ((owners?.count || 0) <= 1) return json({ error: "The organization must retain at least one active Owner." }, 409);
     }
     await env.DB.prepare(
-      "UPDATE memberships SET role = ? WHERE user_id = ? AND organization_id = ?"
-    ).bind(nextRole, target.id, user.organization_id).run();
-    await env.DB.prepare("UPDATE users SET status = ? WHERE id = ?").bind(nextStatus, target.id).run();
-    if (nextStatus !== "active") await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id = ?").bind(target.id).run();
+      "UPDATE memberships SET role = ?, status = ? WHERE user_id = ? AND organization_id = ?"
+    ).bind(nextRole, nextStatus, target.id, user.organization_id).run();
     await audit(env, "security.member.update", user.id, "success", user.organization_id, "user");
     return json({ success: true, member: { id: target.id, role: nextRole, status: nextStatus } });
   }
@@ -1784,7 +1782,7 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
       `SELECT u.id, u.username, u.display_name, u.status, u.password_hash,
               m.organization_id, m.role
        FROM users u JOIN memberships m ON m.user_id = u.id
-       WHERE u.username = ?
+       WHERE u.username = ? AND u.status = 'active' AND m.status = 'active'
        ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END
        LIMIT 1`
     ).bind(username).first<UserRow>();
@@ -2105,7 +2103,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "assistant-task-planning-orchestrator-20261226-0014"
+        releaseId: "organization-scoped-membership-status-20261226-0016"
       });
     } catch {
       return json({

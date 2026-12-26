@@ -322,6 +322,10 @@
       "Deliverable:": "លទ្ធផលដែលត្រូវផ្តល់៖",
       "Depends on:": "អាស្រ័យលើ៖",
       "This is the saved execution plan, not completed AI work.": "នេះជាផែនការដែលបានរក្សាទុក មិនមែនជាការងារ AI ដែលបានបញ្ចប់ទេ។",
+      "Workspace": "Workspace",
+      "Choose the workspace you want to open.": "ជ្រើសរើស Workspace ដែលអ្នកចង់បើក។",
+      "Choose a workspace, then sign in again.": "សូមជ្រើសរើស Workspace រួចចូលប្រើម្តងទៀត។",
+      "Membership status updated. Sessions in this workspace are revoked when access is suspended or disabled.": "បានធ្វើបច្ចុប្បន្នភាពស្ថានភាពសមាជិក។ Sessions ក្នុង Workspace នេះត្រូវបានដកសិទ្ធិ នៅពេលផ្អាក ឬបិទការចូលប្រើ។",
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -635,6 +639,10 @@
       "Deliverable:": "交付成果：",
       "Depends on:": "依赖于：",
       "This is the saved execution plan, not completed AI work.": "这是已保存的执行计划，并非已完成的 AI 工作。",
+      "Workspace": "工作区",
+      "Choose the workspace you want to open.": "选择要打开的工作区。",
+      "Choose a workspace, then sign in again.": "请选择工作区，然后重新登录。",
+      "Membership status updated. Sessions in this workspace are revoked when access is suspended or disabled.": "成员状态已更新。暂停或禁用访问权限时，将撤销此工作区中的会话。",
     }
   };
   const supported = new Set(["en","km","zh"]);

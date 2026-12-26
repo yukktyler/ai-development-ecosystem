@@ -31,6 +31,11 @@
         <form id="login-form">
           <div class="field"><label for="login-username">Username</label><input id="login-username" name="username" autocomplete="username" minlength="3" maxlength="32" required /></div>
           <div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" required /></div>
+          <div id="login-organization-field" class="field hidden">
+            <label for="login-organization">Workspace</label>
+            <select id="login-organization" name="organizationId" required></select>
+            <p class="hint">Choose the workspace you want to open.</p>
+          </div>
           <div class="actions"><button type="submit">Sign in</button></div>
           <div id="auth-message" class="message" role="status" aria-live="polite"></div>
         </form>

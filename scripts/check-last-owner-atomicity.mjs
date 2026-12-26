@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync("src/index.ts", "utf8");
 const start = source.indexOf("async function handleSecurity(");
-const end = source.indexOf("\nasync function handleExecutions(", start + 10);
+const end = source.indexOf("\nasync function handleAuth(", start + 10);
 assert.ok(start >= 0 && end > start, "security handler must exist");
 const handler = source.slice(start, end);
 

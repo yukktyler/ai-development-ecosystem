@@ -39,6 +39,8 @@ jobs:
         run: npm run test:unified-registry
       - name: Verify unified multi-model routing preview
         run: npm run test:unified-model-router
+      - name: Verify unified collaboration, quality control and workspace assembly
+        run: npm run test:unified-collaboration
       - name: Verify fail-closed AI execution gate
         run: npm run test:ai-execution-safety
       - name: Verify free-model routing plan

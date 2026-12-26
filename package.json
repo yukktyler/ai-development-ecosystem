@@ -40,7 +40,8 @@
     "test:public-ai-catalog": "node scripts/check-public-ai-model-catalog.mjs",
     "test:model-explorer-ui": "node scripts/check-model-explorer-ui.mjs",
     "test:unified-model-router": "node scripts/test-unified-model-router.mjs",
-    "test:unified-registry": "node scripts/test-unified-registry.mjs"
+    "test:unified-registry": "node scripts/test-unified-registry.mjs",
+    "test:unified-collaboration": "node scripts/test-unified-collaboration-engine.mjs && node scripts/check-unified-collaboration-engine.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

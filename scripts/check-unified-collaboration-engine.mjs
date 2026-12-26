@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const source=readFileSync("src/ai/unified-collaboration-engine.mjs","utf8"),api=readFileSync("src/index.ts","utf8"),app=readFileSync("public/app.js","utf8"),i18n=readFileSync("public/i18n.js","utf8");
+for(const x of ["buildUnifiedCollaborationPlan","reviewUnifiedDeliverables","assembleUnifiedWorkspace","providerCallsAllowed:false","paidFallbackAllowed:false","semanticReviewRequired:true"])assert.ok(source.includes(x),x);
+for(const x of ["buildUnifiedCollaborationPlan","canonicalRegistry","collaboration,"])assert.ok(api.includes(x),x);
+for(const x of ["Multi-AI collaboration","Quality control","collaboration.qualityControl","collaboration.workspace"])assert.ok(app.includes(x),x);
+for(const x of ["Multi-AI collaboration","Quality control","Unified workspace: "])assert.ok(i18n.includes(x),x);
+if(/[\\u0E00-\\u0E7F]/u.test(source+api+app+i18n))throw new Error("Thai script is prohibited.");
+if(/fetch\\s*\\(|binding\\.run\\s*\\(|invokeWorkersAi\\s*\\(/.test(source))throw new Error("Planning must not call providers.");
+console.log("✓ Collaboration preview is integrated and provider-call-free.");

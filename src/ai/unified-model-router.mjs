@@ -7,11 +7,11 @@ const MODALITIES = new Set([
 
 export function inferRequestedModality(requestText) {
   const text = String(requestText || "");
-  if (/\\b(transcribe|speech[- ]to[- ]text|speech recognition|audio transcription)\\b|បម្លែងសំឡេងទៅអត្ថបទ/i.test(text)) return "speech-to-text";
-  if (/\\b(text[- ]to[- ]speech|voiceover|voice narration|generate (?:a )?voice|spoken audio)\\b|បង្កើតសំឡេង/i.test(text)) return "text-to-speech";
-  if (/\\b(music|song|soundtrack|melody|compose music)\\b|តន្ត្រី|ចម្រៀង/i.test(text)) return "music-generation";
-  if (/\\b(video|film|clip|animation|text[- ]to[- ]video)\\b|វីដេអូ/i.test(text)) return "text-to-video";
-  if (/\\b(image|picture|photo|illustration|logo|artwork|text[- ]to[- ]image)\\b|រូបភាព|រូបថត|ឡូហ្គោ/i.test(text)) return "text-to-image";
+  if (/\b(transcribe|speech[- ]to[- ]text|speech recognition|audio transcription)\b|បម្លែងសំឡេងទៅអត្ថបទ/i.test(text)) return "speech-to-text";
+  if (/\b(text[- ]to[- ]speech|voiceover|voice narration|generate (?:a )?voice|spoken audio)\b|បង្កើតសំឡេង/i.test(text)) return "text-to-speech";
+  if (/\b(music|song|soundtrack|melody|compose music)\b|តន្ត្រី|ចម្រៀង/i.test(text)) return "music-generation";
+  if (/\b(video|film|clip|animation|text[- ]to[- ]video)\b|វីដេអូ/i.test(text)) return "text-to-video";
+  if (/\b(image|picture|photo|illustration|logo|artwork|text[- ]to[- ]image)\b|រូបភាព|រូបថត|ឡូហ្គោ/i.test(text)) return "text-to-image";
   return "text-generation";
 }
 

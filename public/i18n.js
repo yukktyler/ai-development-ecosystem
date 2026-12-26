@@ -703,7 +703,7 @@
     if (exact !== undefined) return exact;
     if (current === "en") return text;
     const patterns = [
-      [/^(\\d+) catalog models$/, (count) => current === "km" ? count + " Models ក្នុងកាតាឡុក" : count + " 个目录模型"],
+      [/^(\d+) catalog models$/, (count) => current === "km" ? count + " Models ក្នុងកាតាឡុក" : count + " 个目录模型"],
       [/^(\d+) models$/, (count) => current === "km" ? count + " Models" : count + " 个模型"],
       [/^Page (\d+) of (\d+)$/, (page, total) => current === "km" ? "ទំព័រ " + page + " នៃ " + total : "第 " + page + " 页，共 " + total + " 页"],
       [/^Specialist workflow$/, () => current === "km" ? "លំហូរការងារ Specialist" : "专家工作流程"],

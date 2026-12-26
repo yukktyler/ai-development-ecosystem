@@ -1968,8 +1968,13 @@ function renderAssistantTaskPlan(plan) {
     routeHeading.textContent = "Unified AI routing";
     const routeMeta = document.createElement("p");
     routeMeta.className = "assistant-routing-meta";
-    routeMeta.textContent = "Requested modality: " + routing.modality + " · " +
-      Number(routing.totalCatalogCandidates || 0) + " catalog models";
+    const modalityLabel = document.createElement("span");
+    modalityLabel.textContent = "Requested modality:";
+    const modalityValue = document.createElement("strong");
+    modalityValue.textContent = String(routing.modality);
+    const catalogCount = document.createElement("span");
+    catalogCount.textContent = Number(routing.totalCatalogCandidates || 0) + " catalog models";
+    routeMeta.append(modalityLabel, modalityValue, catalogCount);
     const routeState = document.createElement("span");
     routeState.className = "assistant-routing-state";
     routeState.textContent = "No enabled free model supports this modality.";

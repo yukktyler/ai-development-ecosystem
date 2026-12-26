@@ -112,6 +112,52 @@ try {
   const projectId = createdProject.data.project.id;
   assert.ok(projectId, "created project must have an ID");
 
+  // Seed a second membership for the same identity in the isolated local D1 database.
+  const ownerId = ownerMe.data.user.id;
+  const firstOrganizationId = ownerMe.data.user.organization_id;
+  const secondOrganizationId = crypto.randomUUID();
+  runWrangler(["d1", "execute", "ai-development-ecosystem", "--local", "--command",
+    `INSERT INTO organizations (id, name, owner_user_id) VALUES ('${secondOrganizationId}', 'Second E2E Workspace', '${ownerId}')`]);
+  runWrangler(["d1", "execute", "ai-development-ecosystem", "--local", "--command",
+    `INSERT INTO memberships (id, organization_id, user_id, role) VALUES ('${crypto.randomUUID()}', '${secondOrganizationId}', '${ownerId}', 'owner')`]);
+  runWrangler(["d1", "execute", "ai-development-ecosystem", "--local", "--command",
+    `INSERT INTO organization_ai_policies (id, organization_id) VALUES ('${crypto.randomUUID()}', '${secondOrganizationId}')`]);
+
+  const organizationSelection = await request("/api/auth/login", {
+    method: "POST", body: { username: OWNER_USERNAME, password: OWNER_PASSWORD }
+  });
+  expectStatus(organizationSelection, 200, "multi-organization login selection");
+  assert.equal(organizationSelection.data.requiresOrganizationSelection, true);
+  assert.equal(organizationSelection.data.organizations.length, 2);
+  assert.ok(organizationSelection.data.organizations.some(item => item.id === firstOrganizationId));
+  assert.ok(organizationSelection.data.organizations.some(item => item.id === secondOrganizationId));
+
+  expectStatus(await request("/api/auth/login", {
+    method: "POST",
+    body: { username: OWNER_USERNAME, password: OWNER_PASSWORD, organizationId: crypto.randomUUID() }
+  }), 403, "login rejects organization without active membership");
+
+  const secondOrgLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: { username: OWNER_USERNAME, password: OWNER_PASSWORD, organizationId: secondOrganizationId }
+  });
+  expectStatus(secondOrgLogin, 200, "login selects second organization");
+  const secondOrgCookie = secondOrgLogin.cookie;
+  const secondOrgProjects = await request("/api/projects", { cookie: secondOrgCookie });
+  expectStatus(secondOrgProjects, 200, "second organization project list");
+  assert.equal(secondOrgProjects.data.projects.length, 0,
+    "second organization must not see the first organization's projects");
+  expectStatus(await request(`/api/projects/${projectId}`, { cookie: secondOrgCookie }), 404,
+    "second organization cannot read a first-organization project");
+  const firstOrgProjects = await request("/api/projects", { cookie: ownerCookie });
+  expectStatus(firstOrgProjects, 200, "original organization session remains bound");
+  assert.ok(firstOrgProjects.data.projects.some(project => project.id === projectId));
+  expectStatus(await request("/api/projects", {
+    method: "POST", cookie: secondOrgCookie,
+    body: { name: "Second Organization Project" }
+  }), 201, "second organization can create its own project");
+
+
   const viewerCreate = await request("/api/security/members", {
     method: "POST", cookie: ownerCookie,
     body: { username: VIEWER_USERNAME, password: VIEWER_PASSWORD, displayName: "E2E Viewer", role: "viewer" }
@@ -149,6 +195,88 @@ try {
     method: "POST", cookie: viewerCookie, body: { name: "Viewer Forbidden Agent", department: "research" }
   }), 403, "viewer cannot create agents");
 
+  const adminCreate = await request("/api/security/members", {
+    method: "POST", cookie: ownerCookie,
+    body: { username: "e2e_admin", password: "Admin-Test-Password-2026", role: "admin" }
+  });
+  expectStatus(adminCreate, 201, "owner creates admin");
+  const adminLogin = await request("/api/auth/login", {
+    method: "POST", body: { username: "e2e_admin", password: "Admin-Test-Password-2026" }
+  });
+  expectStatus(adminLogin, 200, "admin login");
+  const adminCookie = adminLogin.cookie;
+  expectStatus(await request("/api/security", { cookie: adminCookie }), 200,
+    "admin can access security administration");
+  expectStatus(await request("/api/security/members", {
+    method: "POST", cookie: adminCookie,
+    body: { username: "forbidden_admin", password: "Forbidden-Admin-Password-2026", role: "admin" }
+  }), 400, "admin cannot create another admin");
+
+  const approvedWorkflow = await request("/api/workflows", {
+    method: "POST", cookie: ownerCookie,
+    body: { projectId, name: "Approved E2E Workflow", steps: [{ title: "Prepare deliverables", description: "Approval integration test" }] }
+  });
+  expectStatus(approvedWorkflow, 201, "owner creates workflow awaiting approval");
+  const approvedWorkflowId = approvedWorkflow.data.workflow.id;
+  const adminDecision = await request(`/api/workflows/${approvedWorkflowId}/decision`, {
+    method: "POST", cookie: adminCookie, body: { decision: "approved" }
+  });
+  expectStatus(adminDecision, 200, "admin approves workflow");
+  assert.equal(adminDecision.data.executionStarted, false);
+  expectStatus(await request(`/api/workflows/${approvedWorkflowId}/decision`, {
+    method: "POST", cookie: ownerCookie, body: { decision: "approved" }
+  }), 409, "workflow approval cannot be applied twice");
+  expectStatus(await request(`/api/workflows/${approvedWorkflowId}/enqueue`, {
+    method: "POST", cookie: adminCookie, body: { mode: "dry_run" }
+  }), 403, "admin cannot enqueue execution");
+  const enqueue = await request(`/api/workflows/${approvedWorkflowId}/enqueue`, {
+    method: "POST", cookie: ownerCookie, body: { mode: "dry_run" }
+  });
+  expectStatus(enqueue, 201, "owner queues approved workflow as dry-run");
+  assert.equal(enqueue.data.execution.mode, "dry_run");
+
+  const rejectedWorkflow = await request("/api/workflows", {
+    method: "POST", cookie: ownerCookie,
+    body: { projectId, name: "Rejected E2E Workflow", steps: [{ title: "Do not run", description: "Rejection cleanup test" }] }
+  });
+  expectStatus(rejectedWorkflow, 201, "owner creates workflow for rejection test");
+  const rejectedWorkflowId = rejectedWorkflow.data.workflow.id;
+  const rejection = await request(`/api/workflows/${rejectedWorkflowId}/decision`, {
+    method: "POST", cookie: ownerCookie, body: { decision: "rejected" }
+  });
+  expectStatus(rejection, 200, "owner rejects workflow");
+  const rejectedDetail = await request(`/api/workflows/${rejectedWorkflowId}`, { cookie: ownerCookie });
+  expectStatus(rejectedDetail, 200, "read rejected workflow");
+  assert.equal(rejectedDetail.data.workflow.status, "rejected");
+  assert.equal(rejectedDetail.data.steps[0].status, "cancelled",
+    "rejecting a workflow must cancel its pending step");
+  expectStatus(await request(`/api/workflows/${rejectedWorkflowId}/enqueue`, {
+    method: "POST", cookie: ownerCookie, body: { mode: "dry_run" }
+  }), 409, "rejected workflow cannot be enqueued");
+
+  const concurrentWorkflow = await request("/api/workflows", {
+    method: "POST", cookie: ownerCookie,
+    body: { projectId, name: "Concurrent Decision E2E", steps: [{ title: "Single decision", description: "Race test" }] }
+  });
+  expectStatus(concurrentWorkflow, 201, "create concurrent decision workflow");
+  const concurrentId = concurrentWorkflow.data.workflow.id;
+  const concurrentDecisions = await Promise.all([
+    request(`/api/workflows/${concurrentId}/decision`, {
+      method: "POST", cookie: ownerCookie, body: { decision: "approved" }
+    }),
+    request(`/api/workflows/${concurrentId}/decision`, {
+      method: "POST", cookie: ownerCookie, body: { decision: "rejected" }
+    })
+  ]);
+  assert.deepEqual(concurrentDecisions.map(item => item.response.status).sort(), [200, 409],
+    "concurrent approval/rejection requests must commit exactly one decision");
+  const concurrentDetail = await request(`/api/workflows/${concurrentId}`, { cookie: ownerCookie });
+  expectStatus(concurrentDetail, 200, "read concurrently decided workflow");
+  assert.equal(concurrentDetail.data.workflow.status,
+    concurrentDecisions.find(item => item.response.status === 200).data.status,
+    "workflow state must match the single committed decision");
+
+
   const revoked = await request(`/api/security/members/${viewerId}/revoke-sessions`, {
     method: "POST", cookie: ownerCookie, body: {}
   });
@@ -171,7 +299,7 @@ try {
   const finalStatus = await request("/api/auth/status");
   expectStatus(finalStatus, 200, "final auth status");
   assert.equal(finalStatus.data.initialized, true);
-  console.log("✓ Authenticated Worker E2E: one-time bootstrap, secure sessions, password verification, role enforcement, CSRF checks, session revocation, and logout.");
+  console.log("✓ Authenticated Worker E2E: bootstrap, password/session lifecycle, CSRF, role boundaries, multi-organization isolation, workflow approval races, rejection cleanup, and dry-run enqueue.");
 } finally {
   child.kill("SIGTERM");
   await Promise.race([new Promise(resolve => child.once("exit", resolve)), delay(5000)]);

@@ -368,7 +368,7 @@
       "Unified workspace: ": "Workspace រួម៖ ",
       "Unified workspace:": "Workspace រួម៖",
       "Final semantic review is still required.": "នៅតែត្រូវការការត្រួតពិនិត្យខ្លឹមសារចុងក្រោយ។",
-      "Code Workspace":"កន្លែងធ្វើការកូដ","AI Teams":"ក្រុម AI","Automation":"ស្វ័យប្រវត្តិកម្ម","Security":"សុវត្ថិភាព",
+      "Code Workspace":"កន្លែងធ្វើការកូដ","AI Teams":"ក្រុម AI",
       "INTELLIGENCE AT A GLANCE":"ទិដ្ឋភាពសង្ខេបនៃប្រព័ន្ធ AI","Welcome back to your command center":"សូមស្វាគមន៍ត្រឡប់មកកាន់មជ្ឈមណ្ឌលបញ្ជា",
       "One workspace for your AI models, specialist teams, projects and workflows.":"Workspace តែមួយសម្រាប់ AI Models ក្រុមជំនាញ គម្រោង និង Workflows របស់អ្នក។",
       "Start with AI":"ចាប់ផ្តើមជាមួយ AI","Public AI models":"AI Models សាធារណៈ","Catalog records · informational":"កំណត់ត្រាកាតាឡុក · សម្រាប់ព័ត៌មាន",
@@ -383,7 +383,7 @@
     },
     zh: {
       "Overview":"总览","AI Workspace":"AI 工作区","AI Models":"AI 模型","Providers":"服务提供商","Projects":"项目","AI Agents":"AI 智能体","Tasks & Flows":"任务与流程","Settings":"设置",
-      "Code Workspace":"代码工作区","AI Teams":"AI 团队","Automation":"自动化","Security":"安全中心",
+      "Code Workspace":"代码工作区","AI Teams":"AI 团队",
       "INTELLIGENCE AT A GLANCE":"智能概览","Welcome back to your command center":"欢迎回到指挥中心",
       "One workspace for your AI models, specialist teams, projects and workflows.":"在一个工作区中管理 AI 模型、专家团队、项目和工作流。",
       "Start with AI":"开始使用 AI","Public AI models":"公开 AI 模型","Catalog records · informational":"目录记录 · 仅供参考",

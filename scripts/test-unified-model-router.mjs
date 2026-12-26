@@ -35,10 +35,12 @@ assert.equal(preview.catalogCandidates[0].executionEligible, false);
 
 const app = readFileSync("public/app.js", "utf8");
 const source = readFileSync("src/index.ts", "utf8");
+const router = readFileSync("src/ai/unified-model-router.mjs", "utf8");
 const i18n = readFileSync("public/i18n.js", "utf8");
 const css = readFileSync("public/styles.css", "utf8");
 for (const token of ["plan?.unifiedRouting", "assistant-routing-preview", "catalogCandidates", "No enabled free model supports this modality."]) assert.ok(app.includes(token), token);
-for (const token of ["buildUnifiedModelRoutingPlan", "public_ai_model_catalog", "inferRequestedModality(content)", "providerCallsAllowed: false"]) assert.ok(source.includes(token), token);
+for (const token of ["buildUnifiedModelRoutingPlan", "public_ai_model_catalog", "inferRequestedModality(content)"]) assert.ok(source.includes(token), token);
+for (const token of ["providerCallsAllowed: false", "paidFallbackAllowed: false", "executionAllowed: false"]) assert.ok(router.includes(token), token);
 for (const token of [".assistant-routing-preview", ".assistant-routing-candidates"]) assert.ok(css.includes(token), token);
 for (const token of ["Unified AI routing", "Catalog candidates", "Routing is a preview only. No provider calls or AI execution are allowed."]) assert.ok(i18n.includes(token), token);
 if (/[\u0E00-\u0E7F]/u.test(source + app + i18n + css)) throw new Error("Thai script is prohibited.");

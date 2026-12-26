@@ -77,7 +77,7 @@ The production control-plane and security-tested workflow foundation are deploye
 The isolated local Worker + D1 end-to-end suite now covers:
 
 - One-time Owner bootstrap, secure session cookies, login/password verification, logout, expiry, and session revocation.
-- Login throttling, same-origin mutation protection, and Owner/Admin/Viewer permission boundaries.
+- Login throttling, same-origin mutation protection, and Owner/Admin/Developer/Viewer permission boundaries.
 - Multi-organization login selection and organization-bound project isolation.
 - Workflow approval, duplicate/stale decision rejection, rejection cleanup, concurrent approve/reject races, and Owner-only dry-run enqueue.
 - No live AI provider calls or paid fallback during these tests.

@@ -688,21 +688,29 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
       "SELECT id FROM approvals WHERE organization_id = ? AND project_id = ? AND action_type = 'workflow_run' AND json_extract(action_payload, '$.workflowRunId') = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1"
     ).bind(user.organization_id, workflow.project_id, workflow.id).first<{ id: string }>();
     if (!approval) return json({ error: "Pending approval record not found." }, 409);
+    // The workflow state is the concurrency gate. Only one request can move it
+    // from pending_approval; the approval record and rejection cleanup follow
+    // that successful transition inside the same D1 batch transaction.
     const statements: D1PreparedStatement[] = [
-      env.DB.prepare("UPDATE approvals SET status = ?, reviewed_by = ? WHERE id = ? AND organization_id = ? AND status = 'pending'")
-        .bind(decision, user.id, approval.id, user.organization_id),
-      env.DB.prepare("UPDATE workflow_runs SET status = ?, finished_at = CASE WHEN ? = 'rejected' THEN CURRENT_TIMESTAMP ELSE finished_at END WHERE id = ? AND EXISTS (SELECT 1 FROM projects p WHERE p.id = workflow_runs.project_id AND p.organization_id = ?)")
-        .bind(decision, decision, workflow.id, user.organization_id)
+      env.DB.prepare(
+        "UPDATE workflow_runs SET status = ?, finished_at = CASE WHEN ? = 'rejected' THEN CURRENT_TIMESTAMP ELSE finished_at END WHERE id = ? AND status = 'pending_approval' AND EXISTS (SELECT 1 FROM projects p WHERE p.id = workflow_runs.project_id AND p.organization_id = ?) AND EXISTS (SELECT 1 FROM approvals a WHERE a.id = ? AND a.organization_id = ? AND a.status = 'pending')"
+      ).bind(decision, decision, workflow.id, user.organization_id, approval.id, user.organization_id),
+      env.DB.prepare(
+        "UPDATE approvals SET status = ?, reviewed_by = ? WHERE id = ? AND organization_id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM workflow_runs w JOIN projects p ON p.id = w.project_id WHERE w.id = ? AND w.status = ? AND p.organization_id = ?)"
+      ).bind(decision, user.id, approval.id, user.organization_id, workflow.id, decision, user.organization_id)
     ];
     if (decision === "rejected") {
       statements.push(env.DB.prepare(
-        "UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE status = 'pending' AND id IN (SELECT ws.task_id FROM workflow_steps ws JOIN workflow_runs wr ON wr.id = ws.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE ws.workflow_run_id = ? AND p.organization_id = ?)"
-      ).bind(workflow.id, user.organization_id));
+        "UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE status = 'pending' AND id IN (SELECT ws.task_id FROM workflow_steps ws JOIN workflow_runs wr ON wr.id = ws.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE ws.workflow_run_id = ? AND p.organization_id = ?) AND EXISTS (SELECT 1 FROM approvals a WHERE a.id = ? AND a.organization_id = ? AND a.status = 'rejected' AND a.reviewed_by = ?)"
+      ).bind(workflow.id, user.organization_id, approval.id, user.organization_id, user.id));
       statements.push(env.DB.prepare(
-        "UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM workflow_runs wr JOIN projects p ON p.id = wr.project_id WHERE wr.id = workflow_steps.workflow_run_id AND p.organization_id = ?)"
-      ).bind(workflow.id, user.organization_id));
+        "UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM workflow_runs wr JOIN projects p ON p.id = wr.project_id WHERE wr.id = workflow_steps.workflow_run_id AND p.organization_id = ?) AND EXISTS (SELECT 1 FROM approvals a WHERE a.id = ? AND a.organization_id = ? AND a.status = 'rejected' AND a.reviewed_by = ?)"
+      ).bind(workflow.id, user.organization_id, approval.id, user.organization_id, user.id));
     }
-    await env.DB.batch(statements);
+    const transition = await env.DB.batch(statements);
+    if ((transition[0]?.meta?.changes || 0) !== 1 || (transition[1]?.meta?.changes || 0) !== 1) {
+      return json({ error: "This workflow decision was already processed. Refresh and review its current status." }, 409);
+    }
     await audit(env, "workflow." + decision, user.id, "success", user.organization_id, "user");
     return json({ success: true, status: decision, executionStarted: false });
   }

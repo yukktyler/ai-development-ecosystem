@@ -1,30 +1,47 @@
 # AI Development Ecosystem
 
-A Cloudflare-first, free-tier-conscious autonomous multi-agent software engineering platform. The current release is an operational foundation: identity and access control, provider configuration, usage policy, projects, approval-based workflows, and security visibility. Autonomous task execution is not enabled merely by approving a workflow.
+A Cloudflare-first, free-tier-conscious autonomous multi-agent software engineering platform. This repository currently contains a production-deployed control-plane foundation and a safety-locked AI task-planning/orchestration foundation. It is **not yet a fully autonomous AI development service**.
 
-## Current capabilities
+## Production architecture
 
-- Cloudflare Workers with Static Assets and a Cloudflare D1 application database
-- Responsive web application and installable PWA shell
-- One-time Owner bootstrap and username/password authentication
-- PBKDF2-SHA256 password hashing, hashed session tokens, secure HttpOnly cookies, login throttling, and authentication audit events
-- Provider catalog and encrypted provider-credential support
-- Organization-scoped AI usage policy, budgets, and usage ledger
-- Project management with private-by-default repository metadata
-- Multi-step workflow creation and explicit approve/reject decisions
-- Security & Access Center for organization members, sessions, role/status administration, and audit history
-- GitHub Actions static checks and production Worker smoke tests
+- Cloudflare Worker with Static Assets and Cloudflare D1.
+- Responsive web application and installable PWA shell.
+- Username/password authentication, one-time Owner bootstrap, PBKDF2-SHA256 password hashing, hashed session tokens, secure HttpOnly cookies, login throttling, and authentication audit events.
+- Organization-scoped memberships, roles, sessions, projects, agents, workflows, approvals, provider configuration, usage policies, execution records, and audit history.
+- Encrypted provider credential storage; credentials are not returned to browser clients.
+- Organization isolation and database integrity migrations, including last-active-Owner protection.
+- GitHub Actions static checks, regression tests, localization checks, Worker bundle validation, and protected-endpoint smoke tests.
 
-**Workflow safety:** approving a workflow records the approval; it does not start execution. Execution infrastructure and its policy gates must be implemented and verified separately.
+## AI task lifecycle: current limits
 
-## Requirements
+The platform includes deterministic task planning, model routing, durable task-plan persistence, dependency/context handoff, a sequential specialist coordinator, a Workers AI adapter, and a free-tier quota-reservation guard.
 
-- Node.js 22+
-- npm 10+
-- Cloudflare account with Workers and D1 access
-- Wrangler authentication for deployment
+These components do **not** mean production AI execution is enabled:
+
+- Production AI execution remains globally locked.
+- No model inference is called by the production assistant route.
+- The specialist coordinator is not wired to a production execution route.
+- The isolated runtime executor is not yet production-enabled.
+- No paid fallback is permitted.
+- Workflow approval records authorization to proceed through the workflow; it does not itself execute tasks.
+- Free-tier execution must remain blocked until an authoritative, sufficiently fresh quota signal and fail-closed enforcement are available, and the Owner has explicitly approved free-only inference.
+
+Do not enable live inference, add paid provider calls, or weaken execution gates merely to make a readiness check pass.
+
+## First-time Owner setup
+
+The production D1 database currently has an initialized Owner, organization, active membership, and session. The setup flow is one-time and should not be repeated against an initialized production database.
+
+For a new environment:
+
+1. Configure a unique high-entropy `OWNER_BOOTSTRAP_KEY` as an encrypted Worker secret.
+2. Configure the credential-encryption secret required by the Worker.
+3. Open the application and complete the one-time Owner setup form.
+4. Store the Owner credentials securely. Never put bootstrap keys or provider secrets in source control or browser code.
 
 ## Local development
+
+Requirements: Node.js 22+, npm 10+, Wrangler authentication.
 
 ```bash
 npm install
@@ -32,43 +49,36 @@ npm run db:apply:local
 npm run dev
 ```
 
-## Cloudflare setup
+## Verification and release policy
 
-The production D1 database is named `ai-development-ecosystem`. Its binding is configured in `wrangler.jsonc`.
+A release is verified only when all of the following refer to the exact same latest `main` commit:
 
-Before deploying, set a unique high-entropy bootstrap secret in the Worker environment. Never commit it to GitHub or place it in frontend code.
+1. GitHub Actions static checks and regression tests pass.
+2. The Cloudflare Workers Build succeeds for that exact commit.
+3. The deployed Worker version is confirmed and receives 100% production traffic.
+4. Health, release identity, and protected endpoint checks pass.
+5. Required D1 migrations are applied and verified.
 
-```bash
-npx wrangler secret put OWNER_BOOTSTRAP_KEY
-npm run deploy
-```
+Automated endpoint tests are not a substitute for authenticated end-to-end browser testing or physical-device testing. Do not claim either unless it was actually performed.
 
-Alternatively, add `OWNER_BOOTSTRAP_KEY` as an encrypted Worker secret in the Cloudflare dashboard. Open the site and use the one-time Owner setup screen. Create a unique username and a password of at least 12 characters. Bootstrap automatically closes after the first account is created.
+## Current completion status
 
-Do not add AI provider keys to source control. Store provider credentials using the encrypted credential flow. Paid APIs and paid models must remain disabled unless explicitly enabled by the Owner and allowed by the organization's policy.
+The production control-plane foundation is deployed. The latest verified baseline recorded for this status update is:
 
-## Security principles
+- Main commit: `8408f73459b573d81d8a2bf64489fd0f7ebfa3c6`
+- GitHub CI run: `#321` — successful.
+- Cloudflare Workers Build: successful for the same commit.
+- Worker version: `140` — 100% traffic.
+- D1 migration ledger: through `0019_database_last_active_owner_invariant.sql`.
+- Production identity state: one initialized Owner, one organization, one active membership, and an active session.
 
-- Deny by default and enforce organization scoping on protected operations.
-- Never expose secrets to browser code, logs, or generated code.
-- First Owner creation is one-time and protected by a Worker secret.
-- Passwords are hashed with PBKDF2-SHA256; sessions store only token hashes.
-- Authentication writes are audited and repeated login failures are throttled.
-- Keep build execution isolated from the control plane.
-- Require explicit policy approval for destructive and production actions.
-- Workflow approval is distinct from permission to execute tasks.
+The remaining release blockers are:
 
-## Production verification snapshot
+1. Complete authenticated end-to-end tests for Owner bootstrap (new isolated test database), login/logout/session expiry, organization switching/isolation, role permissions, workflow approval, and execution controls.
+2. Finish the security review of every mutation path, including execution events/attempts and concurrency boundaries.
+3. Implement and verify a production-isolated executor with explicit approval, bounded resources, cancellation, retries, artifact handling, and auditability. Keep it disabled until its security gates pass.
+4. Establish a trustworthy quota-enforcement signal for Workers AI. Aggregated or sampled analytics and delayed billing reports must not be treated as real-time hard limits.
+5. Complete language parity checks for every advertised locale. Thai language and Thai script are prohibited throughout the repository and product.
+6. Run the full release gate against the final commit and verify the matching Cloudflare deployment.
 
-Last checked on 2026-12-25:
-
-- GitHub Actions static checks, Worker bundle dry run, browser JavaScript syntax validation, and production endpoint smoke tests passed for the then-current `main` revision.
-- Cloudflare Workers Builds successfully deployed that revision, with 100% traffic on the verified Worker version.
-- The production D1 migration ledger confirms migrations `0001_initial.sql` through `0006_projects_code.sql` are applied.
-- A read-only D1 integrity check reported no foreign-key violations.
-- The production Worker has its D1 and static-assets bindings. The encrypted `OWNER_BOOTSTRAP_KEY` and credential-encryption configuration are checked by the production smoke tests.
-- The last account-count check found no Owner, user, organization, or membership records. Complete the one-time Owner setup from the website before using authenticated workspace features.
-- Public Worker Preview URLs are disabled. Automatic builds use the dedicated `ai-development-ecosystem-deploy` credential.
-- Authenticated browser-based workflows and full end-to-end execution tests remain unverified. Do not treat the platform as complete until those tests pass.
-
-Re-run the repository CI workflow and confirm the Cloudflare deployment corresponds to the exact latest `main` commit after every change. Do not infer physical-device or visual browser testing from automated checks.
+Do not describe the entire ecosystem as complete until these blockers are closed. Free-first operation, tenant isolation, no secret exposure, no paid fallback, and the Thai-script prohibition are release invariants.

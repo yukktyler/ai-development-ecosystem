@@ -1665,7 +1665,8 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       // The database trigger is the final atomic guard if another request changes
       // the Owner set after the pre-check. Never turn that race into success.
       const message = error instanceof Error ? error.message : String(error);
-      if (protectLastOwner || /organization must retain at least one active owner/i.test(message)) {
+      if (protectLastOwner) return json({ error: "The organization must retain at least one active Owner." }, 409);
+      if (/organization must retain at least one active owner/i.test(message)) {
         return json({ error: "The organization must retain at least one active Owner." }, 409);
       }
       throw new Error("Could not update member safely.");

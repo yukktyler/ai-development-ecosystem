@@ -313,6 +313,17 @@ try {
     method: "POST", body: { username: VIEWER_USERNAME, password: VIEWER_PASSWORD }
   });
   expectStatus(viewerSuspensionLogin, 200, "viewer login before membership suspension");
+  const ownerSecuritySnapshot = await request("/api/security", { cookie: ownerCookie });
+  expectStatus(ownerSecuritySnapshot, 200, "owner security snapshot before membership suspension");
+  const viewerMembershipSnapshot = ownerSecuritySnapshot.data.members.find(member => member.id === viewerId);
+  assert.ok(viewerMembershipSnapshot, "owner must see the viewer membership in the active organization");
+  assert.equal(viewerMembershipSnapshot.role, "viewer");
+  assert.equal(viewerMembershipSnapshot.status, "active");
+  console.log("E2E membership suspension diagnostic:", JSON.stringify({
+    ownerOrganizationId: ownerMe.data.user.organization_id,
+    viewerId,
+    viewerMembership: { role: viewerMembershipSnapshot.role, status: viewerMembershipSnapshot.status }
+  }));
   const suspension = await request(`/api/security/members/${viewerId}`, {
     method: "PATCH", cookie: ownerCookie, body: { status: "suspended" }
   });

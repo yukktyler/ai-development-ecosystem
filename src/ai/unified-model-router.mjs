@@ -1,4 +1,5 @@
 import { FREE_MODEL_ALLOWLIST } from "./model-router.mjs";
+import { buildUnifiedModelRegistry } from "./unified-model-registry.mjs";
 
 const MODALITIES = new Set([
   "text-generation", "text-to-image", "text-to-video", "text-to-speech",
@@ -31,6 +32,7 @@ export function buildUnifiedModelRoutingPlan({
     throw new TypeError("Unified model routing inputs must be arrays.");
   }
   const modality = inferRequestedModality(requestText);
+  const unifiedRegistry = buildUnifiedModelRegistry({ publicCatalog, operationalModels });
   if (!MODALITIES.has(modality)) throw new TypeError("Unsupported requested modality.");
   const operationalFreeModels = new Set(operationalModels
     .filter(model => model && model.providerAdapterKey === "cloudflare_workers_ai" &&
@@ -71,12 +73,16 @@ export function buildUnifiedModelRoutingPlan({
     modality,
     totalCatalogCandidates: Math.max(0, Number(totalCatalogCandidates) || 0),
     catalogCandidates: candidates,
+    registrySummary: unifiedRegistry.summary,
+    registryCandidates: unifiedRegistry.models.filter(model => model.modality === modality).slice(0, 12),
     taskRoutes,
     preparedFreeCandidates,
     routeReady: preparedFreeCandidates.length > 0,
     executionAllowed: false,
     providerCallsAllowed: false,
     paidFallbackAllowed: false,
+    registryExecutionAllowed: unifiedRegistry.executionAllowed,
+    registryProviderCallsAllowed: unifiedRegistry.providerCallsAllowed,
     reason: preparedFreeCandidates.length
       ? "FREE_ROUTE_PREPARED_EXECUTION_PAUSED"
       : "NO_ENABLED_FREE_MODEL_FOR_MODALITY"

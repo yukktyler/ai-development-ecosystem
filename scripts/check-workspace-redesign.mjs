@@ -35,4 +35,17 @@ assert.match(i18n, /"AI Models"/);
 assert.match(i18n, /"AI Workspace":"កន្លែងធ្វើការ AI"/);
 assert.match(i18n, /"AI Workspace":"AI 工作区"/);
 assert.doesNotMatch(shell, /[\u0E00-\u0E7F]/, "Thai script is prohibited");
-console.log("✓ New responsive workspace shell preserves existing functional controls, localization, access navigation and accessibility foundations.");
+
+assert.match(shell, /data-page="projects"/);
+assert.match(shell, /data-page="agents"/);
+assert.match(shell, /data-page="workflows"/);
+assert.match(shell, /command-overview/);
+assert.match(shell, /command-metrics/);
+assert.match(shell, /theme-toggle/);
+assert.match(shell, /<svg viewBox=/);
+assert.match(css, /AI Command Center × Apple Liquid Glass/);
+assert.match(css, /data-theme="light"/);
+assert.match(i18n, /"Code Workspace":"កន្លែងធ្វើការកូដ"/);
+assert.match(i18n, /"AI Teams":"ក្រុម AI"/);
+assert.match(i18n, /"Automation":"ស្វ័យប្រវត្តិកម្ម"/);
+\nconsole.log("✓ AI Command Center × Liquid Glass shell preserves existing controls, access boundaries, Khmer/Chinese localization, responsive behavior and execution safeguards.");

@@ -13,5 +13,5 @@ for (const locale of ["km","zh"]) {
  const block=i18n.slice(start,end);
  for (const key of ["Unified Model Catalog","All providers","All modalities","Catalog only · Disabled","No models match these filters."]) if(!block.includes(JSON.stringify(key))) throw new Error(locale+" translation missing: "+key);
 }
-if (/[\\u0E00-\\u0E7F]/u.test(html+app+css)) throw new Error("Thai script is prohibited.");
+if (/[\u0E00-\u0E7F]/u.test(html+app+css)) throw new Error("Thai script is prohibited.");
 console.log("✓ Unified Model Explorer UI, filters, pagination, disabled-state labels, responsive layout, and localization are present.");

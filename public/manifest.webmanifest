@@ -1,0 +1,10 @@
+{
+  "name": "AI Development Ecosystem",
+  "short_name": "AI Ecosystem",
+  "description": "Autonomous multi-agent software engineering platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080d18",
+  "theme_color": "#0b1020",
+  "icons": []
+}

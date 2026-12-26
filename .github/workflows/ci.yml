@@ -1,0 +1,131 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install isolated TypeScript compiler
+        run: npm exec --yes --package=typescript@5.9.3 -- tsc --version
+      - name: TypeScript static check
+        run: npm exec --yes --package=typescript@5.9.3 -- tsc --noEmit --pretty false
+      - name: Validate Cloudflare Worker bundle (dry run)
+        run: npm exec --yes --package=wrangler@4.177.0 -- wrangler deploy --dry-run
+      - name: Validate browser JavaScript syntax
+        run: |
+          node --check public/app.js
+          node --check public/i18n.js
+      - name: Verify localization dictionary integrity
+        run: npm run test:i18n
+      - name: Verify free-tier Workers AI catalog safety
+        run: npm run test:workers-ai-catalog
+      - name: Verify fail-closed AI execution gate
+        run: npm run test:ai-execution-safety
+      - name: Verify free-model routing plan
+        run: npm run test:model-router
+      - name: Verify assistant task planning and persistence
+        run: npm run test:assistant-planner
+      - name: Verify central task orchestration graph
+        run: npm run test:assistant-orchestrator
+      - name: Verify assistant execution engine safety and state machine
+        run: npm run test:assistant-execution-engine
+      - name: Verify Workers AI adapter and quota preflight safety
+        run: npm run test:workers-ai-adapter
+      - name: Verify durable assistant task persistence
+        run: npm run test:assistant-task-persistence
+      - name: Verify central assistant task visualization
+        run: npm run test:assistant-task-ui
+      - name: Verify durable specialist context handoff
+        run: npm run test:assistant-context-handoff
+      - name: Verify sequential specialist coordinator
+        run: npm run test:specialist-coordinator
+      - name: Verify organization-scoped membership isolation
+        run: npm run test:membership-isolation
+      - name: Verify API authorization matrix
+        run: npm run test:api-authorization-matrix
+      - name: Verify agent task count tenant scope
+        run: npm run test:agent-task-count-tenant-scope
+      - name: Verify scheduled execution tenant scope
+        run: npm run test:scheduled-execution-tenant-scope
+      - name: Verify database tenant and last-owner integrity migrations
+        run: npm run test:database-tenant-integrity
+      - name: Verify atomic workflow approval transitions
+        run: npm run test:workflow-approval-integrity
+      - name: Verify execution tenant isolation
+        run: npm run test:execution-tenant-isolation
+      - name: Verify execution state organization integrity
+        run: npm run test:execution-state-org-integrity
+      - name: Verify assistant message rate limit atomicity
+        run: npm run test:assistant-message-rate-limit-atomicity
+      - name: Verify atomic last-owner protection
+        run: npm run test:last-owner-atomicity
+      - name: Verify release identity consistency
+        run: npm run test:release-identity
+      - name: Run authenticated local Worker end-to-end security tests
+        run: npm run test:auth-e2e
+      - name: Smoke-test production Worker endpoints
+        env:
+          WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
+        run: |
+          set -euo pipefail
+          root_headers=""
+          for attempt in {1..12}; do
+            root_headers="$(curl -sS -D - -o /dev/null "$WORKER_URL/" || true)"
+            if printf '%s\n' "$root_headers" | grep -qi '^content-security-policy:'; then
+              break
+            fi
+            sleep 5
+          done
+          printf '%s\n' "$root_headers" | grep -qi '^content-security-policy:'
+          health="$(curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "$WORKER_URL/api/health")"
+          node -e 'const d=JSON.parse(process.argv[1]); if(d.status!=="ok" || d.database!=="connected") process.exit(1)' "$health"
+          auth=""
+          for attempt in {1..12}; do
+            auth="$(curl -fsS "$WORKER_URL/api/auth/status" || true)"
+            if printf '%s' "$auth" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const x=JSON.parse(s);process.exit(x.credentialEncryptionConfigured===true?0:1)}catch{process.exit(1)}})'; then
+              break
+            fi
+            sleep 5
+          done
+          node -e 'const d=JSON.parse(process.argv[1]); if(d.bootstrapConfigured!==true || d.credentialEncryptionConfigured!==true || typeof d.initialized!=="boolean") process.exit(1)' "$auth"
+          me_status="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL/api/auth/me")"
+          test "$me_status" = "401"
+          for endpoint in /api/providers /api/providers/models /api/providers/credentials /api/usage/policy /api/projects /api/workflows /api/executions /api/executions/export /api/executions/00000000-0000-0000-0000-000000000000/export /api/executions/monitoring /api/executions/analytics /api/security /api/security/audit /api/security/timeline; do
+            endpoint_status="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL$endpoint")"
+            test "$endpoint_status" = "401"
+          done
+      - name: Verify deployed release and protected endpoints
+        if: github.event_name == 'push'
+        env:
+          WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
+        run: |
+          set -euo pipefail
+          expected_release="assistant-message-rate-limit-atomicity-20261226-0022"
+          deployed=""
+          for attempt in {1..24}; do
+            health="$(curl -fsS "$WORKER_URL/api/health" || true)"
+            if printf '%s' "$health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const d=JSON.parse(s);process.exit(d.status==="ok" && d.database==="connected" && d.releaseId===process.argv[1]?0:1)}catch{process.exit(1)}})' "$expected_release"; then
+              deployed="yes"
+              break
+            fi
+            sleep 5
+          done
+          test "$deployed" = "yes"
+          auth="$(curl -fsS "$WORKER_URL/api/auth/status")"
+          node -e 'const d=JSON.parse(process.argv[1]); if(d.bootstrapConfigured!==true || d.credentialEncryptionConfigured!==true || typeof d.initialized!=="boolean") process.exit(1)' "$auth"
+          for endpoint in /api/auth/me /api/assistant/conversations /api/assistant/messages /api/assistant/conversations/00000000-0000-0000-0000-000000000000/messages /api/providers /api/providers/models /api/providers/credentials /api/usage/policy /api/projects /api/workflows /api/executions /api/executions/export /api/executions/00000000-0000-0000-0000-000000000000/export /api/executions/monitoring /api/executions/analytics /api/security /api/security/audit /api/security/timeline; do
+            endpoint_status="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL$endpoint")"
+            test "$endpoint_status" = "401"
+          done

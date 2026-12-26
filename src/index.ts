@@ -667,8 +667,8 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
     ).bind(workflowMatch[1], user.organization_id).first();
     if (!workflow) return json({ error: "Workflow not found" }, 404);
     const steps = await env.DB.prepare(
-      "SELECT s.id, s.step_name, s.status, s.attempt, t.id AS task_id, t.title, t.description, t.assigned_agent_id, a.name AS agent_name FROM workflow_steps s LEFT JOIN tasks t ON t.id = s.task_id LEFT JOIN agents a ON a.id = t.assigned_agent_id WHERE s.workflow_run_id = ? ORDER BY s.rowid"
-    ).bind(workflowMatch[1]).all();
+      "SELECT s.id, s.step_name, s.status, s.attempt, t.id AS task_id, t.title, t.description, t.assigned_agent_id, a.name AS agent_name FROM workflow_steps s JOIN workflow_runs wr ON wr.id = s.workflow_run_id JOIN projects p ON p.id = wr.project_id LEFT JOIN tasks t ON t.id = s.task_id AND t.project_id = p.id LEFT JOIN agents a ON a.id = t.assigned_agent_id AND a.organization_id = p.organization_id WHERE s.workflow_run_id = ? AND p.organization_id = ? ORDER BY s.rowid"
+    ).bind(workflowMatch[1], user.organization_id).all();
     return json({ workflow, steps: steps.results || [] });
   }
 
@@ -730,16 +730,16 @@ async function handleWorkflows(request: Request, env: Env, path: string): Promis
     const jobId = crypto.randomUUID();
     try {
       const queued = await env.DB.batch([
-        env.DB.prepare("INSERT INTO execution_jobs (id, organization_id, project_id, workflow_run_id, status, execution_mode, created_by) SELECT ?, ?, ?, ?, 'queued', 'dry_run', ? WHERE EXISTS (SELECT 1 FROM workflow_runs WHERE id = ? AND status = 'approved')")
-          .bind(jobId, user.organization_id, workflow.project_id, workflow.id, user.id, workflow.id),
-        env.DB.prepare("UPDATE workflow_runs SET status = 'queued', started_at = NULL, finished_at = NULL, error_json = NULL WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
-          .bind(workflow.id, jobId),
-        env.DB.prepare("UPDATE tasks SET status = 'queued', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT task_id FROM workflow_steps WHERE workflow_run_id = ?) AND status = 'pending' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
-          .bind(workflow.id, jobId),
-        env.DB.prepare("UPDATE workflow_steps SET status = 'queued' WHERE workflow_run_id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
-          .bind(workflow.id, jobId),
-        env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json) SELECT ?, ?, ?, ?, 'queued', 'info', 'Execution job queued in dry-run mode.', ? WHERE EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'queued')")
-          .bind(crypto.randomUUID(), user.organization_id, jobId, workflow.id, JSON.stringify({ mode: "dry_run" }), jobId)
+        env.DB.prepare("INSERT INTO execution_jobs (id, organization_id, project_id, workflow_run_id, status, execution_mode, created_by) SELECT ?, ?, ?, ?, 'queued', 'dry_run', ? WHERE EXISTS (SELECT 1 FROM workflow_runs w JOIN projects p ON p.id = w.project_id WHERE w.id = ? AND w.status = 'approved' AND p.organization_id = ?)")
+          .bind(jobId, user.organization_id, workflow.project_id, workflow.id, user.id, workflow.id, user.organization_id),
+        env.DB.prepare("UPDATE workflow_runs SET status = 'queued', started_at = NULL, finished_at = NULL, error_json = NULL WHERE id = ? AND status = 'approved' AND EXISTS (SELECT 1 FROM execution_jobs j JOIN projects p ON p.id = j.project_id WHERE j.id = ? AND j.workflow_run_id = workflow_runs.id AND j.organization_id = p.organization_id AND j.organization_id = ? AND j.status = 'queued')")
+          .bind(workflow.id, jobId, user.organization_id),
+        env.DB.prepare("UPDATE tasks SET status = 'queued', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT ws.task_id FROM workflow_steps ws JOIN workflow_runs wr ON wr.id = ws.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE ws.workflow_run_id = ? AND p.organization_id = ?) AND status = 'pending' AND EXISTS (SELECT 1 FROM execution_jobs j WHERE j.id = ? AND j.organization_id = ? AND j.workflow_run_id = ? AND j.status = 'queued')")
+          .bind(workflow.id, user.organization_id, jobId, user.organization_id, workflow.id),
+        env.DB.prepare("UPDATE workflow_steps SET status = 'queued' WHERE workflow_run_id = ? AND status = 'pending' AND EXISTS (SELECT 1 FROM workflow_runs wr JOIN projects p ON p.id = wr.project_id WHERE wr.id = workflow_steps.workflow_run_id AND p.organization_id = ?) AND EXISTS (SELECT 1 FROM execution_jobs j WHERE j.id = ? AND j.organization_id = ? AND j.workflow_run_id = ? AND j.status = 'queued')")
+          .bind(workflow.id, user.organization_id, jobId, user.organization_id, workflow.id),
+        env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json) SELECT ?, ?, ?, ?, 'queued', 'info', 'Execution job queued in dry-run mode.', ? WHERE EXISTS (SELECT 1 FROM execution_jobs j JOIN projects p ON p.id = j.project_id WHERE j.id = ? AND j.organization_id = ? AND j.workflow_run_id = ? AND j.organization_id = p.organization_id AND j.status = 'queued')")
+          .bind(crypto.randomUUID(), user.organization_id, jobId, workflow.id, JSON.stringify({ mode: "dry_run" }), jobId, user.organization_id, workflow.id)
       ]);
       if ((queued[0]?.meta?.changes || 0) !== 1) return json({ error: "Workflow state changed before it could be queued." }, 409);
     } catch {

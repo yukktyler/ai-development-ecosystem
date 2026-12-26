@@ -250,3 +250,16 @@ button{border:0;border-radius:14px;padding:13px 18px;background:linear-gradient(
 .model-catalog-pagination button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:760px){.model-catalog-filters{grid-template-columns:1fr 1fr}.model-catalog-filters .field:first-child{grid-column:1/-1}.model-catalog-filters .actions{grid-column:1/-1}.model-catalog-filters .actions button{width:100%}}
 @media(max-width:430px){.model-explorer{padding:12px}.model-catalog-item-heading{flex-direction:column}.model-catalog-filters{grid-template-columns:1fr}.model-catalog-filters .field:first-child,.model-catalog-filters .actions{grid-column:auto}}
+
+
+/* Unified model routing preview inside assistant task plans */
+.assistant-routing-preview{display:grid;gap:6px;margin:10px 0;padding:10px 11px;border:1px solid #31516c;border-radius:10px;background:#102238}
+.assistant-routing-preview>strong{color:#dceaff;font-size:11px}
+.assistant-routing-meta{margin:0;color:#9db5ce;font-size:10px;overflow-wrap:anywhere}
+.assistant-routing-state{color:#e5c57d;font-size:10px;font-weight:700}
+.assistant-routing-candidates-title{margin:4px 0 0;color:#b8c9dc;font-size:10px;font-weight:700}
+.assistant-routing-candidates{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.assistant-routing-candidates li{display:grid;gap:2px;padding:6px 8px;border:1px solid #293c52;border-radius:7px;background:#0c1727}
+.assistant-routing-candidates li strong{color:#e5edf7;font-size:10px;overflow-wrap:anywhere}
+.assistant-routing-candidates li span{color:#829bb6;font-size:9px;overflow-wrap:anywhere}
+.assistant-routing-note{margin:3px 0 0;color:#7f93ab;font-size:9px}

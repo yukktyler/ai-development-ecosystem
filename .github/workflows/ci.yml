@@ -35,6 +35,8 @@ jobs:
         run: npm run test:public-ai-catalog
       - name: Verify unified AI model explorer UI
         run: npm run test:model-explorer-ui
+      - name: Verify unified multi-model routing preview
+        run: npm run test:unified-model-router
       - name: Verify fail-closed AI execution gate
         run: npm run test:ai-execution-safety
       - name: Verify free-model routing plan

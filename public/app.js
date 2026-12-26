@@ -1960,6 +1960,49 @@ function renderAssistantTaskPlan(plan) {
   state.textContent = "Execution paused";
   heading.append(title, state);
   section.append(heading);
+  const routing = plan?.unifiedRouting;
+  if (routing && typeof routing.modality === "string") {
+    const routePanel = document.createElement("div");
+    routePanel.className = "assistant-routing-preview";
+    const routeHeading = document.createElement("strong");
+    routeHeading.textContent = "Unified AI routing";
+    const routeMeta = document.createElement("p");
+    routeMeta.className = "assistant-routing-meta";
+    const modalityLabel = document.createElement("span");
+    modalityLabel.textContent = "Requested modality:";
+    const modalityValue = document.createElement("strong");
+    modalityValue.textContent = String(routing.modality);
+    const catalogCount = document.createElement("span");
+    catalogCount.textContent = Number(routing.totalCatalogCandidates || 0) + " catalog models";
+    routeMeta.append(modalityLabel, modalityValue, catalogCount);
+    const routeState = document.createElement("span");
+    routeState.className = "assistant-routing-state";
+    routeState.textContent = "No enabled free model supports this modality.";
+    routePanel.append(routeHeading, routeMeta, routeState);
+    const candidates = Array.isArray(routing.catalogCandidates) ? routing.catalogCandidates : [];
+    if (candidates.length) {
+      const candidateTitle = document.createElement("p");
+      candidateTitle.className = "assistant-routing-candidates-title";
+      candidateTitle.textContent = "Catalog candidates";
+      const candidateList = document.createElement("ul");
+      candidateList.className = "assistant-routing-candidates";
+      for (const candidate of candidates.slice(0, 3)) {
+        const item = document.createElement("li");
+        const name = document.createElement("strong");
+        name.textContent = String(candidate.name || candidate.modelId || "Model");
+        const providers = document.createElement("span");
+        providers.textContent = (Array.isArray(candidate.providers) ? candidate.providers.join(", ") : "") + " · Catalog only · Disabled";
+        item.append(name, providers);
+        candidateList.append(item);
+      }
+      routePanel.append(candidateTitle, candidateList);
+    }
+    const routeNote = document.createElement("p");
+    routeNote.className = "assistant-routing-note";
+    routeNote.textContent = "Routing is a preview only. No provider calls or AI execution are allowed.";
+    routePanel.append(routeNote);
+    section.append(routePanel);
+  }
   const list = document.createElement("ol");
   list.className = "assistant-task-list";
   for (const task of tasks) {

@@ -409,6 +409,122 @@ function updateProviderForm() {
     : "Keys are encrypted with AES-256-GCM before storage. Saving a key does not call the provider or incur model usage.";
 }
 
+let modelCatalogPage = 1;
+let modelCatalogPages = 1;
+let modelCatalogRequest = 0;
+let modelCatalogFacetsLoaded = false;
+
+function modelCatalogProviders(model) {
+  try {
+    const value = typeof model.providers_json === "string" ? JSON.parse(model.providers_json) : model.providers_json;
+    return Array.isArray(value) ? value.filter(item => typeof item === "string") : [];
+  } catch (_) { return []; }
+}
+
+function renderModelCatalog(models, pagination) {
+  const list = $("model-catalog-list");
+  list.replaceChildren();
+  $("model-catalog-count").textContent = Number(pagination.total || 0) + " models";
+  modelCatalogPage = Number(pagination.page || 1);
+  modelCatalogPages = Math.max(1, Number(pagination.pages || 1));
+  $("model-catalog-page").textContent = "Page " + modelCatalogPage + " of " + modelCatalogPages;
+  $("model-catalog-prev").disabled = modelCatalogPage <= 1;
+  $("model-catalog-next").disabled = modelCatalogPage >= modelCatalogPages;
+  if (!models.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint model-catalog-empty";
+    empty.textContent = "No models match these filters.";
+    list.append(empty);
+    return;
+  }
+  for (const model of models) {
+    const card = document.createElement("article");
+    card.className = "model-catalog-item";
+    const heading = document.createElement("div");
+    heading.className = "model-catalog-item-heading";
+    const identity = document.createElement("div");
+    identity.className = "model-catalog-identity";
+    const name = document.createElement("strong");
+    name.textContent = String(model.name || model.model_id || "Unnamed model");
+    const id = document.createElement("code");
+    id.textContent = String(model.model_id || "");
+    identity.append(name, id);
+    const status = document.createElement("span");
+    status.className = "model-catalog-status";
+    status.textContent = "Catalog only · Disabled";
+    heading.append(identity, status);
+    const meta = document.createElement("p");
+    meta.className = "provider-meta";
+    const providers = modelCatalogProviders(model);
+    meta.textContent = String(model.modality || "unknown") + " · " +
+      (providers.length ? providers.join(", ") : String(model.author || "Unknown provider"));
+    card.append(heading, meta);
+    list.append(card);
+  }
+}
+
+async function loadModelCatalogFacets() {
+  if (modelCatalogFacetsLoaded) return;
+  const first = await api("/api/providers/catalog?page=1&limit=100");
+  const pages = Number(first.pagination?.pages || 1);
+  const responses = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, index) =>
+    api("/api/providers/catalog?page=" + (index + 2) + "&limit=100")));
+  const allModels = [...(first.models || []), ...responses.flatMap(item => item.models || [])];
+  const providers = [...new Set(allModels.flatMap(modelCatalogProviders))].sort((a, b) => a.localeCompare(b));
+  const modalities = [...new Set(allModels.map(item => String(item.modality || "")).filter(Boolean))].sort();
+  for (const provider of providers) {
+    const option = document.createElement("option");
+    option.value = provider;
+    option.textContent = provider;
+    $("model-catalog-provider").append(option);
+  }
+  for (const modality of modalities) {
+    const option = document.createElement("option");
+    option.value = modality;
+    option.textContent = modality;
+    $("model-catalog-modality").append(option);
+  }
+  modelCatalogFacetsLoaded = true;
+}
+
+async function loadModelCatalog() {
+  const requestId = ++modelCatalogRequest;
+  const status = $("model-catalog-status");
+  const submit = $("model-catalog-search-button");
+  submit.disabled = true;
+  showMessage(status, "Loading model catalog…");
+  try {
+    await loadModelCatalogFacets();
+    const params = new URLSearchParams({
+      q: $("model-catalog-search").value.trim(),
+      provider: $("model-catalog-provider").value,
+      modality: $("model-catalog-modality").value,
+      page: String(modelCatalogPage),
+      limit: "25"
+    });
+    const data = await api("/api/providers/catalog?" + params.toString());
+    if (requestId !== modelCatalogRequest) return;
+    renderModelCatalog(data.models || [], data.pagination || {});
+    showMessage(status, "Model catalog loaded. No AI calls have been made.");
+  } catch (error) {
+    if (requestId === modelCatalogRequest) showMessage(status, error.message);
+  } finally {
+    if (requestId === modelCatalogRequest) submit.disabled = false;
+  }
+}
+
+$("model-catalog-filters").addEventListener("submit", event => {
+  event.preventDefault();
+  modelCatalogPage = 1;
+  loadModelCatalog();
+});
+$("model-catalog-prev").addEventListener("click", () => {
+  if (modelCatalogPage > 1) { modelCatalogPage--; loadModelCatalog(); }
+});
+$("model-catalog-next").addEventListener("click", () => {
+  if (modelCatalogPage < modelCatalogPages) { modelCatalogPage++; loadModelCatalog(); }
+});
+
 async function loadProviderCenter() {
   const [providerData, credentialData] = await Promise.all([
     api("/api/providers"),
@@ -443,6 +559,7 @@ $("open-providers").addEventListener("click", async () => {
   showMessage($("provider-message"), "Loading providers…");
   try {
     await loadProviderCenter();
+    await loadModelCatalog();
     showMessage($("provider-message"), "Provider registry loaded. No AI calls have been made.");
   } catch (error) {
     showMessage($("provider-message"), error.message);

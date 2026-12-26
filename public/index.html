@@ -148,6 +148,30 @@
               </form>
             </div>
           </div>
+          <section id="model-explorer" class="model-explorer" aria-labelledby="model-explorer-title">
+            <div class="section-heading">
+              <div>
+                <div class="eyebrow">Unified AI</div>
+                <h3 id="model-explorer-title">Unified Model Catalog</h3>
+                <p class="hint">Explore 272 public AI models across providers and modalities. Catalog entries are informational and cannot be executed.</p>
+              </div>
+              <span id="model-catalog-count" class="hint">272 models</span>
+            </div>
+            <form id="model-catalog-filters" class="model-catalog-filters">
+              <div class="field"><label for="model-catalog-search">Search</label><input id="model-catalog-search" type="search" maxlength="80" placeholder="Search model name, ID, or author" /></div>
+              <div class="field"><label for="model-catalog-provider">Provider</label><select id="model-catalog-provider"><option value="">All providers</option></select></div>
+              <div class="field"><label for="model-catalog-modality">Modality</label><select id="model-catalog-modality"><option value="">All modalities</option></select></div>
+              <div class="actions"><button id="model-catalog-search-button" type="submit">Search catalog</button></div>
+            </form>
+            <div id="model-catalog-status" class="message" role="status" aria-live="polite"></div>
+            <div id="model-catalog-list" class="model-catalog-list"></div>
+            <div class="model-catalog-pagination">
+              <button id="model-catalog-prev" class="secondary small-button" type="button" disabled>Previous</button>
+              <span id="model-catalog-page" class="hint">Page 1 of 1</span>
+              <button id="model-catalog-next" class="secondary small-button" type="button" disabled>Next</button>
+            </div>
+            <p class="hint">No pricing data in this catalog snapshot. Models remain disabled until a separate reviewed integration and approval.</p>
+          </section>
         </section>
         </div>
         <section id="projects-center" class="panel hidden" aria-labelledby="projects-center-title">

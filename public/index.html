@@ -70,32 +70,51 @@
         </div>
         <section id="assistant-workspace" class="panel assistant-workspace" aria-labelledby="assistant-title">
           <div class="assistant-heading">
-            <div>
-              <div class="eyebrow" data-i18n="One assistant · many AI specialists">One assistant · many AI specialists</div>
-              <h2 id="assistant-title" data-i18n="What should I work on?">What should I work on?</h2>
-              <p data-i18n="Describe the outcome you need. Your requests stay in this workspace.">Describe the outcome you need. Your requests stay in this workspace.</p>
+            <div class="assistant-heading-copy">
+              <div class="eyebrow" data-i18n="AI Conversation Workspace">AI Conversation Workspace</div>
+              <h2 id="assistant-title" data-i18n="Chat with AI">Chat with AI</h2>
+              <p data-i18n="One workspace for your conversations, specialist plans and saved work.">One workspace for your conversations, specialist plans and saved work.</p>
             </div>
-            <button id="assistant-new" class="secondary" type="button" data-i18n="New conversation">New conversation</button>
+            <button id="assistant-new" class="secondary assistant-new-button" type="button" data-i18n="New conversation">New conversation</button>
           </div>
           <div class="assistant-safety" role="status">
+            <span class="assistant-safety-indicator" aria-hidden="true"></span>
             <strong data-i18n="AI execution is paused">AI execution is paused</strong>
             <span data-i18n="Messages are saved, but no AI model is called and no credits are used until a free-only route is explicitly approved.">Messages are saved, but no AI model is called and no credits are used until a free-only route is explicitly approved.</span>
           </div>
           <div class="assistant-layout">
             <aside class="assistant-history" aria-label="Conversation history">
-              <h3 data-i18n="Recent conversations">Recent conversations</h3>
+              <div class="assistant-history-heading">
+                <div>
+                  <span class="assistant-section-kicker" data-i18n="YOUR WORKSPACE">YOUR WORKSPACE</span>
+                  <h3 data-i18n="Recent conversations">Recent conversations</h3>
+                </div>
+                <span class="assistant-history-count" aria-hidden="true">•••</span>
+              </div>
               <div id="assistant-conversation-list" class="assistant-conversation-list"></div>
             </aside>
             <div class="assistant-chat">
+              <div class="assistant-chat-header">
+                <div class="assistant-chat-identity">
+                  <span class="assistant-chat-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18l-1.8-5.4-5.7-1.8L10.2 9 12 3.5Z" fill="currentColor"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" fill="currentColor" opacity=".65"/></svg>
+                  </span>
+                  <span>
+                    <strong data-i18n="Unified AI Assistant">Unified AI Assistant</strong>
+                    <small data-i18n="Conversation workspace">Conversation workspace</small>
+                  </span>
+                </div>
+                <span class="assistant-preview-badge"><span></span><span data-i18n="Preview mode">Preview mode</span></span>
+              </div>
               <div id="assistant-messages" class="assistant-messages" aria-live="polite">
                 <div class="assistant-empty" data-i18n="Start by describing a task you want completed.">Start by describing a task you want completed.</div>
               </div>
               <form id="assistant-form" class="assistant-composer">
                 <label class="sr-only" for="assistant-input" data-i18n="Your request">Your request</label>
-                <textarea id="assistant-input" rows="2" maxlength="12000" placeholder="Tell the assistant what you need…" data-i18n-placeholder="Tell the assistant what you need…" required></textarea>
-                <button id="assistant-send" type="submit" data-i18n="Send request">Send request</button>
+                <textarea id="assistant-input" rows="2" maxlength="12000" placeholder="Message your AI workspace…" data-i18n-placeholder="Message your AI workspace…" required></textarea>
+                <button id="assistant-send" type="submit" aria-label="Send request" data-i18n="Send request">Send request</button>
               </form>
-              <p class="assistant-footnote" data-i18n="You stay in control. External actions and paid usage will always require explicit approval.">You stay in control. External actions and paid usage will always require explicit approval.</p>
+              <p class="assistant-footnote" data-i18n="Your message is securely saved. AI responses remain disabled until free-only execution is approved.">Your message is securely saved. AI responses remain disabled until free-only execution is approved.</p>
             </div>
           </div>
           <div id="assistant-message" class="message" role="status" aria-live="polite"></div>

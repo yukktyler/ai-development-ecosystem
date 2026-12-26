@@ -380,6 +380,12 @@
       "Design approval-first flows":"រៀបចំលំហូរការងារដែលត្រូវអនុម័តជាមុន","Roles, sessions and audit":"តួនាទី Sessions និងសវនកម្ម",
       "Private workspace":"Workspace ឯកជន","Appearance":"រូបរាង","Switch appearance":"ប្តូររូបរាង","Switch to dark appearance":"ប្តូរទៅរូបរាងងងឹត","Switch to light appearance":"ប្តូរទៅរូបរាងភ្លឺ",
       "Model Intelligence":"ភាពវៃឆ្លាតនៃ Model","Security Center":"មជ្ឈមណ្ឌលសុវត្ថិភាព",
+      "AI Conversation Workspace":"Workspace សន្ទនា AI","Chat with AI":"ជជែកជាមួយ AI",
+      "One workspace for your conversations, specialist plans and saved work.":"Workspace តែមួយសម្រាប់ការសន្ទនា ផែនការក្រុមជំនាញ និងការងារដែលបានរក្សាទុក។",
+      "YOUR WORKSPACE":"WORKSPACE របស់អ្នក","Unified AI Assistant":"ជំនួយការ AI រួម",
+      "Conversation workspace":"កន្លែងធ្វើការសន្ទនា","Preview mode":"របៀប Preview",
+      "Message your AI workspace…":"ផ្ញើសារទៅកាន់ AI Workspace របស់អ្នក…",
+      "Your message is securely saved. AI responses remain disabled until free-only execution is approved.":"សាររបស់អ្នកត្រូវបានរក្សាទុកដោយសុវត្ថិភាព។ ការឆ្លើយតប AI នៅតែបិទ រហូតដល់មានការអនុម័តការប្រើប្រាស់ Free-only។",
     },
     zh: {
       "Overview":"总览","AI Workspace":"AI 工作区","AI Models":"AI 模型","Providers":"服务提供商","Projects":"项目","AI Agents":"AI 智能体","Tasks & Flows":"任务与流程","Settings":"设置",
@@ -751,6 +757,15 @@
       "Unified workspace: ": "统一工作区：",
       "Unified workspace:": "统一工作区：",
       "Final semantic review is still required.": "仍需进行最终语义审核。",
+      "AI Conversation Workspace":"AI 对话工作区",
+      "Chat with AI":"与 AI 对话",
+      "One workspace for your conversations, specialist plans and saved work.":"集中管理对话、专家计划和已保存的工作。",
+      "YOUR WORKSPACE":"你的工作区",
+      "Unified AI Assistant":"统一 AI 助手",
+      "Conversation workspace":"对话工作区",
+      "Preview mode":"预览模式",
+      "Message your AI workspace…":"向 AI 工作区发送消息…",
+      "Your message is securely saved. AI responses remain disabled until free-only execution is approved.":"你的消息已安全保存。在免费模式执行获得批准之前，AI 回复功能仍保持禁用。",
     }
   };
   const supported = new Set(["en","km","zh"]);

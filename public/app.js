@@ -2082,7 +2082,7 @@ function renderAssistantMessages(messages) {
     const item = document.createElement("article");
     item.className = "assistant-message assistant-message-" + (message.role === "user" ? "user" : "assistant");
     const role = document.createElement("strong");
-    role.textContent = message.role === "user" ? "You" : "Workspace assistant";
+    role.textContent = message.role === "user" ? "You" : "Unified AI Assistant";
     const content = document.createElement("p");
     content.textContent = message.content;
     item.append(role, content);

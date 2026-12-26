@@ -36,7 +36,8 @@
     "test:last-owner-atomicity": "node scripts/check-last-owner-atomicity.mjs",
     "test:assistant-message-rate-limit-atomicity": "node scripts/check-assistant-message-rate-limit-atomicity.mjs",
     "test:release-identity": "node scripts/check-release-identity.mjs",
-    "test:auth-e2e": "node scripts/test-auth-e2e.mjs"
+    "test:auth-e2e": "node scripts/test-auth-e2e.mjs",
+    "test:public-ai-catalog": "node scripts/check-public-ai-model-catalog.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

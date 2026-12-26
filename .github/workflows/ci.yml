@@ -55,6 +55,8 @@ jobs:
         run: npm run test:membership-isolation
       - name: Verify atomic workflow approval transitions
         run: npm run test:workflow-approval-integrity
+      - name: Verify execution tenant isolation
+        run: npm run test:execution-tenant-isolation
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

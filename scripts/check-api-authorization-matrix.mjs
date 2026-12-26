@@ -39,7 +39,7 @@ for (const [name, handler] of Object.entries(handlers)) {
     `${name} API must reject unauthenticated requests`);
 }
 
-const projectCreate = route(handlers.projects, 'if (request.method === "POST" && path === "/api/projects")', "const projectMatch");
+const projectCreate = route(handlers.projects, 'if (request.method === "POST" && path === "/api/projects")', 'if (projectMatch && request.method === "PATCH")');
 const projectUpdate = route(handlers.projects, 'if (projectMatch && request.method === "PATCH")', 'return json({ error: "Not found"');
 for (const [name, block] of [["project create", projectCreate], ["project update", projectUpdate]]) {
   assert.match(block, /sameOrigin\(request\)/, `${name} must enforce same-origin mutation requests`);

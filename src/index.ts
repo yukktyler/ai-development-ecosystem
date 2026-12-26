@@ -1430,8 +1430,11 @@ async function handleProviders(request: Request, env: Env, path: string): Promis
       ).all<{ providerAdapterKey: string; modelKey: string; enabled: number; capabilities: string }>()
     ]);
     const operationalModels = (operationalResult.results || []).map(model => {
-      let capabilities: unknown = [];
-      try { capabilities = JSON.parse(model.capabilities); } catch { capabilities = []; }
+      let capabilities: string[] = [];
+      try {
+        const parsed: unknown = JSON.parse(model.capabilities);
+        if (Array.isArray(parsed)) capabilities = parsed.filter((value): value is string => typeof value === "string");
+      } catch { capabilities = []; }
       return {
         providerAdapterKey: model.providerAdapterKey,
         modelKey: model.modelKey,

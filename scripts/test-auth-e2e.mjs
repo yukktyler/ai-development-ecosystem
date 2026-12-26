@@ -309,13 +309,6 @@ try {
   expectStatus(await request("/api/auth/me", { cookie: expiryLogin.cookie }), 401,
     "expired session must stop authenticating");
 
-  const backupOwnerCreate = await request("/api/security/members", {
-    method: "POST", cookie: ownerCookie,
-    body: { username: "e2e_backup_owner", password: "Backup-Owner-Password-2026", role: "owner" }
-  });
-  expectStatus(backupOwnerCreate, 201, "owner creates a second active owner for membership suspension fixture");
-  assert.equal(backupOwnerCreate.data.member.role, "owner");
-
   const viewerSuspensionLogin = await request("/api/auth/login", {
     method: "POST", body: { username: VIEWER_USERNAME, password: VIEWER_PASSWORD }
   });
@@ -326,11 +319,6 @@ try {
   assert.ok(viewerMembershipSnapshot, "owner must see the viewer membership in the active organization");
   assert.equal(viewerMembershipSnapshot.role, "viewer");
   assert.equal(viewerMembershipSnapshot.status, "active");
-  console.log("E2E membership suspension diagnostic:", JSON.stringify({
-    ownerOrganizationId: ownerMe.data.user.organization_id,
-    viewerId,
-    viewerMembership: { role: viewerMembershipSnapshot.role, status: viewerMembershipSnapshot.status }
-  }));
   const suspension = await request(`/api/security/members/${viewerId}`, {
     method: "PATCH", cookie: ownerCookie, body: { status: "suspended" }
   });

@@ -2127,7 +2127,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "atomic-workflow-approval-20261226-0018"
+        releaseId: "execution-tenant-boundaries-20261226-0019"
       });
     } catch {
       return json({

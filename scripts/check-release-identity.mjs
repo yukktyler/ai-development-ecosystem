@@ -4,11 +4,10 @@ import { readFileSync } from "node:fs";
 const source = readFileSync("src/index.ts", "utf8");
 const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
 const wrangler = JSON.parse(readFileSync("wrangler.jsonc", "utf8"));
-const release = source.match(/releaseId: "([^"]+)"/)?.[1];
-const expected = workflow.match(/expected_release="([^"]+)"/)?.[1];
-assert.ok(release, "Worker health endpoint must expose a release identity");
-assert.ok(expected, "CI deployment verification must define an expected release identity");
-assert.equal(expected, release, "CI expected release must match the Worker health endpoint release identity");
+assert.match(source, /releaseId:\s*env\\.CF_VERSION_METADATA\\?\\.tag\\s*\\|\\|\\s*null/u,
+  "Health endpoint release identity must be the immutable deployed source tag");
+assert.match(workflow, /expected_release="\\$GITHUB_SHA"/u,
+  "CI must expect the exact pushed commit as the health release identity");
 assert.equal(wrangler.version_metadata?.binding, "CF_VERSION_METADATA", "Wrangler must expose Cloudflare Worker version metadata");
 assert.match(source, /workerVersion:\s*env\.CF_VERSION_METADATA\?\.id\s*\?/u, "Health endpoint must expose the immutable Cloudflare Worker version ID");
 assert.match(source, /id:\s*env\.CF_VERSION_METADATA\.id/u, "Health endpoint must return the Worker version ID");

@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const source=readFileSync("src/ai/unified-collaboration-engine.mjs","utf8"),api=readFileSync("src/index.ts","utf8"),app=readFileSync("public/app.js","utf8"),i18n=readFileSync("public/i18n.js","utf8");
+for(const x of ["buildUnifiedCollaborationPlan","reviewUnifiedDeliverables","assembleUnifiedWorkspace","executeUnifiedCollaboration","providerCallsAllowed:false","paidFallbackAllowed:false","semanticReviewRequired:true"])assert.ok(source.includes(x),x);
+for(const x of ["buildUnifiedCollaborationPlan","canonicalRegistry","collaboration,"])assert.ok(api.includes(x),x);
+for(const x of ["Multi-AI collaboration","Quality control","collaboration.qualityControl","collaboration.workspace"])assert.ok(app.includes(x),x);
+for(const x of ["Multi-AI collaboration","Quality control","Unified workspace: "])assert.ok(i18n.includes(x),x);
+const all=source+api+app+i18n;if(Array.from(all).some(ch=>ch.codePointAt(0)>=0x0E00&&ch.codePointAt(0)<=0x0E7F))throw new Error("Thai script is prohibited.");
+if(source.includes("fetch(")||source.includes("binding.run(")||source.includes("invokeWorkersAi("))throw new Error("Provider invocation must remain behind injected adapters.");
+console.log("✓ Unified collaboration execution boundary is integrated and provider-call-free in production.");

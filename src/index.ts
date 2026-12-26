@@ -1404,6 +1404,43 @@ async function handleProviders(request: Request, env: Env, path: string): Promis
     return json({ models: result.results || [] });
   }
 
+  if (path === "/api/providers/catalog" && request.method === "GET") {
+    const url = new URL(request.url);
+    const query = (url.searchParams.get("q") || "").trim().slice(0, 80).toLowerCase();
+    const modality = (url.searchParams.get("modality") || "").trim().slice(0, 80).toLowerCase();
+    const provider = (url.searchParams.get("provider") || "").trim().slice(0, 80).toLowerCase();
+    const requestedPage = Number.parseInt(url.searchParams.get("page") || "1", 10);
+    const requestedLimit = Number.parseInt(url.searchParams.get("limit") || "50", 10);
+    const page = Number.isFinite(requestedPage) ? Math.max(1, Math.min(10000, requestedPage)) : 1;
+    const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(100, requestedLimit)) : 50;
+    const clauses = ["1 = 1"];
+    const bindings: (string | number)[] = [];
+    if (query) {
+      clauses.push("(lower(model_id) LIKE ? OR lower(name) LIKE ? OR lower(author) LIKE ?)");
+      const pattern = `%${query}%`;
+      bindings.push(pattern, pattern, pattern);
+    }
+    if (modality) { clauses.push("lower(modality) = ?"); bindings.push(modality); }
+    if (provider) {
+      clauses.push("EXISTS (SELECT 1 FROM json_each(public_ai_model_catalog.providers_json) WHERE lower(value) = ?)");
+      bindings.push(provider);
+    }
+    const where = clauses.join(" AND ");
+    const count = await env.DB.prepare(`SELECT COUNT(*) AS total FROM public_ai_model_catalog WHERE ${where}`).bind(...bindings).first<{ total: number }>();
+    const result = await env.DB.prepare(
+      `SELECT model_id, name, author, modality, providers_json, catalog_only, enabled, catalog_source
+       FROM public_ai_model_catalog WHERE ${where}
+       ORDER BY name COLLATE NOCASE, model_id LIMIT ? OFFSET ?`
+    ).bind(...bindings, limit, (page - 1) * limit).all();
+    return json({
+      models: result.results || [],
+      pagination: { page, limit, total: count?.total || 0, pages: Math.ceil((count?.total || 0) / limit) },
+      filters: { q: query || null, modality: modality || null, provider: provider || null },
+      executionEnabled: false,
+      note: "Public catalog metadata only. Models remain disabled; no provider was called."
+    });
+  }
+
   if (path === "/api/providers/credentials" && request.method === "GET") {
     const result = await env.DB.prepare(
       `SELECT c.id, c.provider_id, p.name AS provider_name, c.label,

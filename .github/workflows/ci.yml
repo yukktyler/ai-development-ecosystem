@@ -31,6 +31,8 @@ jobs:
         run: npm run test:i18n
       - name: Verify free-tier Workers AI catalog safety
         run: npm run test:workers-ai-catalog
+      - name: Verify unified public AI model catalog
+        run: npm run test:public-ai-catalog
       - name: Verify fail-closed AI execution gate
         run: npm run test:ai-execution-safety
       - name: Verify free-model routing plan

@@ -138,9 +138,14 @@ try {
     await page.waitForFunction(() => {
       const dashboard = document.querySelector("#dashboard");
       const organizationField = document.querySelector("#login-organization-field");
+      const authMessage = document.querySelector("#auth-message")?.textContent?.trim() || "";
       return (dashboard && !dashboard.classList.contains("hidden")) ||
-        (organizationField && !organizationField.classList.contains("hidden"));
+        (organizationField && !organizationField.classList.contains("hidden")) ||
+        (authMessage && authMessage !== "Signing in…");
     }, null, { timeout: 15000 });
+    const authError = await page.locator("#auth-message").innerText();
+    assert.ok(!authError || authError === "Signing in…" || authError === "Choose a workspace, then sign in again.",
+      `${fixture.role}: login failed: ${authError}`);
     const organizationFieldVisible = await page.locator("#login-organization-field").evaluate(element => !element.classList.contains("hidden"));
     if (organizationFieldVisible) {
       await page.locator("#login-organization").selectOption({ index: 0 });

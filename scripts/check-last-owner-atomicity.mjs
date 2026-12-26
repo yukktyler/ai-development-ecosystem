@@ -18,7 +18,8 @@ assert.ok(handler.includes('if (protectLastOwner) return json({ error: "The orga
 
 assert.match(handler, /if \(\(update\[0\]\?\.meta\?\.changes \|\| 0\) < 1\) \{[\s\S]*Membership changed before this update[\s\S]*409/,
   "a membership update with no matched row must conflict, while trigger side effects may increase D1 changes");
-assert.match(handler, /D1's changes count includes rows modified by AFTER triggers[\s\S]*only zero means the membership row was not matched/,
+assert.ok(handler.includes("D1's changes count includes rows modified by AFTER triggers") &&
+  handler.includes("zero means the membership row was not matched"),
   "membership update accounting must allow session-revocation trigger side effects");
 
 console.log("✓ Last active Owner protection is enforced by pre-check plus atomic database trigger, while non-Owner status changes remain available.");

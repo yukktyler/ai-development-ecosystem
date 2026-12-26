@@ -1612,6 +1612,10 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       "SELECT u.id, m.role FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.id = ? AND m.organization_id = ?"
     ).bind(revokeMatch[1], user.organization_id).first<{ id: string; role: string }>();
     if (!target) return json({ error: "Member not found" }, 404);
+    console.log("MEMBER_PATCH_TARGET_DIAGNOSTIC", {
+      pathId: memberMatch[1], targetId: target.id, actorId: user.id,
+      organizationId: user.organization_id, targetRole: target.role, targetStatus: target.status
+    });
     if (["owner", "admin"].includes(target.role) && user.role !== "owner") return json({ error: "Only an Owner can revoke Owner or Admin sessions." }, 403);
     if (target.id === user.id) return json({ error: "Use Sign out to end your current session." }, 409);
     const result = await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id = ? AND organization_id = ?").bind(target.id, user.organization_id).run();

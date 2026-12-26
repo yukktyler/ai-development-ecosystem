@@ -1628,10 +1628,6 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       "SELECT u.id, m.status, m.role FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.id = ? AND m.organization_id = ?"
     ).bind(memberMatch[1], user.organization_id).first<{ id: string; status: string; role: string }>();
     if (!target) return json({ error: "Member not found" }, 404);
-    console.error("MEMBER_PATCH_TARGET_DIAGNOSTIC", {
-      pathId: memberMatch[1], targetId: target.id, actorId: user.id,
-      organizationId: user.organization_id, targetRole: target.role, targetStatus: target.status
-    });
     const nextRole = body.role === undefined ? target.role : body.role;
     const nextStatus = body.status === undefined ? target.status : body.status;
     if (!["owner", "admin", "developer", "viewer"].includes(String(nextRole)) ||
@@ -1647,12 +1643,6 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
     if (nextRole === "owner" || nextRole === "admin") {
       if (user.role !== "owner") return json({ error: "Only an Owner can assign this role." }, 403);
     }
-    if (target.role === "owner" && target.status === "active" && (nextRole !== "owner" || nextStatus !== "active")) {
-      const owners = await env.DB.prepare(
-        "SELECT COUNT(*) AS count FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.role = 'owner' AND m.status = 'active' AND u.status = 'active'"
-      ).bind(user.organization_id).first<{ count: number }>();
-      if ((owners?.count || 0) <= 1) return json({ error: "The organization must retain at least one active Owner." }, 409);
-    }
     const protectLastOwner = target.role === "owner" && target.status === "active" &&
       (nextRole !== "owner" || nextStatus !== "active");
     if (protectLastOwner) {
@@ -1661,10 +1651,6 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       ).bind(user.organization_id).first<{ count: number }>();
       if ((owners?.count || 0) <= 1) return json({ error: "The organization must retain at least one active Owner." }, 409);
     }
-    console.log("MEMBER_UPDATE_E2E_DIAGNOSTIC", {
-      targetId: target.id, actorId: user.id, organizationId: user.organization_id,
-      targetRole: target.role, targetStatus: target.status, nextRole, nextStatus, protectLastOwner
-    });
     let update: D1Result[];
     try {
       update = await env.DB.batch([
@@ -1675,21 +1661,20 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
           "DELETE FROM auth_sessions WHERE user_id = ? AND organization_id = ? AND ? <> 'active' AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ? AND organization_id = ? AND role = ? AND status = ?)"
         ).bind(target.id, user.organization_id, nextStatus, target.id, user.organization_id, nextRole, nextStatus)
       ]);
-    } catch {
+    } catch (error) {
       // The database trigger is the final atomic guard if another request changes
       // the Owner set after the pre-check. Never turn that race into success.
-      if (protectLastOwner) return json({ error: "The organization must retain at least one active Owner." }, 409);
+      const message = error instanceof Error ? error.message : String(error);
+      if (/organization must retain at least one active owner/i.test(message)) {
+        return json({ error: "The organization must retain at least one active Owner." }, 409);
+      }
       throw new Error("Could not update member safely.");
     }
-    if ((update[0]?.meta?.changes || 0) !== 1) {
-      return json({
-        error: "The organization must retain at least one active Owner. This membership was not changed.",
-        diagnostic: {
-          targetId: target.id, actorId: user.id, organizationId: user.organization_id,
-          targetRole: target.role, targetStatus: target.status, nextRole, nextStatus,
-          protectLastOwner, changed: update[0]?.meta?.changes ?? null
-        }
-      }, 409);
+    // D1's changes count includes rows modified by AFTER triggers. Suspending a
+    // member can update one membership and delete one or more sessions, so only
+    // zero means the membership row was not matched.
+    if ((update[0]?.meta?.changes || 0) < 1) {
+      return json({ error: "Membership changed before this update. Refresh and try again." }, 409);
     }
     await audit(env, "security.member.update", user.id, "success", user.organization_id, "user");
     return json({ success: true, member: { id: target.id, role: nextRole, status: nextStatus } });

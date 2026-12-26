@@ -1,6 +1,7 @@
 import { buildAssistantTaskPlan, formatAssistantTaskPlan } from "./ai/task-planner";
 import { buildFreeModelRoute } from "./ai/model-router.mjs";
 import { buildUnifiedModelRoutingPlan, inferRequestedModality } from "./ai/unified-model-router.mjs";
+import { buildUnifiedModelRegistry } from "./ai/unified-model-registry.mjs";
 import { buildAssistantExecutionGraph } from "./ai/task-orchestrator.mjs";
 import { evaluateAssistantExecutionGate, buildAssistantTaskContext } from "./ai/execution-engine.mjs";
 
@@ -1403,6 +1404,62 @@ async function handleProviders(request: Request, env: Env, path: string): Promis
        ORDER BY p.name, m.model_key`
     ).all();
     return json({ models: result.results || [] });
+  }
+
+  if (path === "/api/providers/unified-registry" && request.method === "GET") {
+    const url = new URL(request.url);
+    const query = (url.searchParams.get("q") || "").trim().slice(0, 80).toLowerCase();
+    const modality = (url.searchParams.get("modality") || "").trim().slice(0, 80).toLowerCase();
+    const provider = (url.searchParams.get("provider") || "").trim().slice(0, 80).toLowerCase();
+    const requestedPage = Number.parseInt(url.searchParams.get("page") || "1", 10);
+    const requestedLimit = Number.parseInt(url.searchParams.get("limit") || "50", 10);
+    const page = Number.isFinite(requestedPage) ? Math.max(1, Math.min(10000, requestedPage)) : 1;
+    const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(100, requestedLimit)) : 50;
+    const [publicResult, operationalResult] = await Promise.all([
+      env.DB.prepare(
+        "SELECT model_id, name, author, modality, providers_json, catalog_only, enabled FROM public_ai_model_catalog"
+      ).all<{
+        model_id: string; name: string; author: string | null; modality: string;
+        providers_json: string; catalog_only: number; enabled: number;
+      }>(),
+      env.DB.prepare(
+        `SELECT p.adapter_key AS providerAdapterKey, m.model_key AS modelKey,
+                m.enabled, m.capabilities
+         FROM provider_models m JOIN providers p ON p.id = m.provider_id
+         ORDER BY p.name, m.model_key`
+      ).all<{ providerAdapterKey: string; modelKey: string; enabled: number; capabilities: string }>()
+    ]);
+    const operationalModels = (operationalResult.results || []).map(model => {
+      let capabilities: unknown = [];
+      try { capabilities = JSON.parse(model.capabilities); } catch { capabilities = []; }
+      return {
+        providerAdapterKey: model.providerAdapterKey,
+        modelKey: model.modelKey,
+        enabled: model.enabled === 1,
+        capabilities
+      };
+    });
+    const registry = buildUnifiedModelRegistry({
+      publicCatalog: publicResult.results || [],
+      operationalModels
+    });
+    const filtered = registry.models.filter(model =>
+      (!query || model.id.toLowerCase().includes(query) ||
+        model.name.toLowerCase().includes(query) ||
+        String(model.author || "").toLowerCase().includes(query)) &&
+      (!modality || model.modality.toLowerCase() === modality) &&
+      (!provider || model.providers.some(value => value.toLowerCase() === provider))
+    );
+    return json({
+      models: filtered.slice((page - 1) * limit, page * limit),
+      pagination: { page, limit, total: filtered.length, pages: Math.ceil(filtered.length / limit) },
+      filters: { q: query || null, modality: modality || null, provider: provider || null },
+      summary: registry.summary,
+      executionEnabled: false,
+      providerCallsAllowed: false,
+      paidFallbackAllowed: false,
+      note: "Unified metadata and operational registry only. Provider execution remains disabled."
+    });
   }
 
   if (path === "/api/providers/catalog" && request.method === "GET") {

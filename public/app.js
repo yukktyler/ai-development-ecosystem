@@ -416,7 +416,7 @@ let modelCatalogFacetsLoaded = false;
 
 function modelCatalogProviders(model) {
   try {
-    const value = typeof model.providers_json === "string" ? JSON.parse(model.providers_json) : model.providers_json;
+    const value = Array.isArray(model.providers) ? model.providers : (typeof model.providers_json === "string" ? JSON.parse(model.providers_json) : model.providers_json);
     return Array.isArray(value) ? value.filter(item => typeof item === "string") : [];
   } catch (_) { return []; }
 }
@@ -445,13 +445,13 @@ function renderModelCatalog(models, pagination) {
     const identity = document.createElement("div");
     identity.className = "model-catalog-identity";
     const name = document.createElement("strong");
-    name.textContent = String(model.name || model.model_id || "Unnamed model");
+    name.textContent = String(model.name || model.model_id || model.id || "Unnamed model");
     const id = document.createElement("code");
-    id.textContent = String(model.model_id || "");
+    id.textContent = String(model.model_id || model.id || "");
     identity.append(name, id);
     const status = document.createElement("span");
     status.className = "model-catalog-status";
-    status.textContent = "Catalog only · Disabled";
+    status.textContent = model.catalogOnly === false ? "Operational · Execution locked" : "Catalog only · Disabled";
     heading.append(identity, status);
     const meta = document.createElement("p");
     meta.className = "provider-meta";
@@ -465,10 +465,10 @@ function renderModelCatalog(models, pagination) {
 
 async function loadModelCatalogFacets() {
   if (modelCatalogFacetsLoaded) return;
-  const first = await api("/api/providers/catalog?page=1&limit=100");
+  const first = await api("/api/providers/unified-registry?page=1&limit=100");
   const pages = Number(first.pagination?.pages || 1);
   const responses = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, index) =>
-    api("/api/providers/catalog?page=" + (index + 2) + "&limit=100")));
+    api("/api/providers/unified-registry?page=" + (index + 2) + "&limit=100")));
   const allModels = [...(first.models || []), ...responses.flatMap(item => item.models || [])];
   const providers = [...new Set(allModels.flatMap(modelCatalogProviders))].sort((a, b) => a.localeCompare(b));
   const modalities = [...new Set(allModels.map(item => String(item.modality || "")).filter(Boolean))].sort();
@@ -502,10 +502,10 @@ async function loadModelCatalog() {
       page: String(modelCatalogPage),
       limit: "25"
     });
-    const data = await api("/api/providers/catalog?" + params.toString());
+    const data = await api("/api/providers/unified-registry?" + params.toString());
     if (requestId !== modelCatalogRequest) return;
     renderModelCatalog(data.models || [], data.pagination || {});
-    showMessage(status, "Model catalog loaded. No AI calls have been made.");
+    showMessage(status, "Unified model registry loaded. No AI calls have been made.");
   } catch (error) {
     if (requestId === modelCatalogRequest) showMessage(status, error.message);
   } finally {

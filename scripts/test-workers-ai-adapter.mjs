@@ -4,7 +4,8 @@ import {
   evaluateWorkersAiQuota,
   reserveWorkersAiNeurons,
   invokeWorkersAi,
-  serializeWorkersAiInput
+  serializeWorkersAiInput,
+  snapshotWorkersAiInput
 } from "../src/ai/workers-ai-adapter.ts";
 
 const now = Date.parse("2026-12-26T12:00:00.000Z");
@@ -25,6 +26,18 @@ assert.equal(estimateWorkersAiNeurons("@cf/zai-org/glm-4.7-flash", "hello", 0), 
 
 assert.equal(serializeWorkersAiInput({ messages: [{ role: "user", content: "hello" }] }),
   '{"messages":[{"role":"user","content":"hello"}]}');
+const mutablePayload = { calls: 0 };
+Object.defineProperty(mutablePayload, "message", {
+  enumerable: true,
+  get() { this.calls++; return this.calls === 1 ? "measured" : "changed-after-measurement"; }
+});
+const payloadSnapshot = snapshotWorkersAiInput(mutablePayload);
+assert.equal(payloadSnapshot.serialized, '{"calls":0,"message":"measured"}');
+assert.deepEqual(payloadSnapshot.input, { calls: 0, message: "measured" });
+assert.equal(mutablePayload.calls, 1, "input accessors must not be re-evaluated after quota measurement");
+const toJsonPayload = { toJSON() { return { prompt: "bounded snapshot" }; } };
+assert.deepEqual(snapshotWorkersAiInput(toJsonPayload).input, { prompt: "bounded snapshot" });
+assert.throws(() => snapshotWorkersAiInput({ toJSON: () => [] }), /JSON object/);
 assert.throws(() => serializeWorkersAiInput({ payload: "x".repeat(1_048_576) }), /1 MiB safety limit/);
 const circularInput = {};
 circularInput.self = circularInput;

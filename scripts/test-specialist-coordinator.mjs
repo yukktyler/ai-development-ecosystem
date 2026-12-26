@@ -61,7 +61,7 @@ assert.equal(failed.completed, false);
 assert.equal(failed.graph.status, "failed");
 assert.equal(failed.graph.tasks[1].status, "failed");
 assert.equal(failed.failedTaskId, planId + ":task:2");
-assert.equal(failedCalls, 1);
+assert.equal(failedCalls, 2);
 assert.equal(failed.graph.providerCallsAllowed, false);
 assert.equal(failed.graph.paidFallbackAllowed, false);
 

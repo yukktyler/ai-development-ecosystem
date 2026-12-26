@@ -3,7 +3,8 @@ import {
   estimateWorkersAiNeurons,
   evaluateWorkersAiQuota,
   reserveWorkersAiNeurons,
-  invokeWorkersAi
+  invokeWorkersAi,
+  serializeWorkersAiInput
 } from "../src/ai/workers-ai-adapter.ts";
 
 const now = Date.parse("2026-12-26T12:00:00.000Z");
@@ -21,6 +22,14 @@ assert.ok(gemmaEstimate > 0);
 assert.equal(estimateWorkersAiNeurons("paid-model", "hello", 100), null);
 assert.equal(estimateWorkersAiNeurons("@cf/zai-org/glm-4.7-flash", "", 100), null);
 assert.equal(estimateWorkersAiNeurons("@cf/zai-org/glm-4.7-flash", "hello", 0), null);
+
+assert.equal(serializeWorkersAiInput({ messages: [{ role: "user", content: "hello" }] }),
+  '{"messages":[{"role":"user","content":"hello"}]}');
+assert.throws(() => serializeWorkersAiInput({ payload: "x".repeat(1_048_576) }), /1 MiB safety limit/);
+const circularInput = {};
+circularInput.self = circularInput;
+assert.throws(() => serializeWorkersAiInput(circularInput), /must be serializable/);
+assert.throws(() => serializeWorkersAiInput([]), /must be an object/);
 
 assert.equal(evaluateWorkersAiQuota(freshFree, glmEstimate, now).allowed, true);
 assert.equal(evaluateWorkersAiQuota(null, glmEstimate, now).reason, "ACCOUNT_USAGE_SNAPSHOT_UNVERIFIED");

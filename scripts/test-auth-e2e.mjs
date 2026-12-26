@@ -212,6 +212,42 @@ try {
     method: "POST", cookie: adminCookie,
     body: { username: "forbidden_admin", password: "Forbidden-Admin-Password-2026", role: "admin" }
   }), 400, "admin cannot create another admin");
+  expectStatus(await request("/api/providers", { cookie: adminCookie }), 200,
+    "admin can read provider catalog");
+  expectStatus(await request("/api/usage/policy", {
+    method: "PATCH", cookie: adminCookie, body: { requireApproval: false }
+  }), 403, "admin cannot change organization AI policy");
+  expectStatus(await request(`/api/security/members/${ownerId}`, {
+    method: "PATCH", cookie: adminCookie, body: { status: "suspended" }
+  }), 403, "admin cannot suspend owner");
+  expectStatus(await request(`/api/security/members/${ownerId}/revoke-sessions`, {
+    method: "POST", cookie: adminCookie, body: {}
+  }), 403, "admin cannot revoke owner sessions");
+
+  const adminProject = await request("/api/projects", {
+    method: "POST", cookie: adminCookie,
+    body: { name: "Admin E2E Project", description: "Admin permitted project fixture" }
+  });
+  expectStatus(adminProject, 201, "admin creates project");
+  const adminProjectId = adminProject.data.project.id;
+  expectStatus(await request(`/api/projects/${adminProjectId}`, {
+    method: "PATCH", cookie: adminCookie, body: { description: "Admin updated project" }
+  }), 200, "admin updates project");
+  const adminAgent = await request("/api/agents", {
+    method: "POST", cookie: adminCookie,
+    body: { name: "Admin E2E Agent", department: "qa", roleDescription: "Admin role test" }
+  });
+  expectStatus(adminAgent, 201, "admin creates agent");
+  expectStatus(await request(`/api/agents/${adminAgent.data.agent.id}`, {
+    method: "PATCH", cookie: adminCookie, body: { status: "paused" }
+  }), 200, "admin updates agent");
+
+  const adminDeveloper = await request("/api/security/members", {
+    method: "POST", cookie: adminCookie,
+    body: { username: "admin_created_dev", password: "Admin-Created-Developer-2026", role: "developer" }
+  });
+  expectStatus(adminDeveloper, 201, "admin creates developer");
+  assert.equal(adminDeveloper.data.member.role, "developer");
 
   const developerCreate = await request("/api/security/members", {
     method: "POST", cookie: ownerCookie,

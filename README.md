@@ -65,13 +65,13 @@ Automated endpoint tests are not a substitute for authenticated end-to-end brows
 
 The production control-plane and security-tested workflow foundation are deployed. The latest repository baseline verified on 2026-12-26 is:
 
-- Main commit: `3a436f22b9e99cd29858b9b2e5cbf9a22ea9b616`.
-- GitHub CI run: `#356` — successful on that exact commit, including isolated authenticated Worker E2E and production protected-endpoint checks.
-- Cloudflare Worker version: `145` — 100% production traffic.
-- Worker Version ID: `028bb9b4-6c66-4b2d-a281-b5063c31c362`.
+- Main commit: `3fc6fc74fb9fabee2f00ee92c55b427f47f876c5`.
+- GitHub CI run: `#360` — successful on that exact commit, including isolated authenticated Worker E2E and production protected-endpoint checks.
+- Cloudflare Worker version: `147` — 100% production traffic at the latest account check.
+- Worker Version ID: `1c658e06-5f8a-4b87-aea6-bed9c8e9ad2f`.
 - D1 migration ledger: through `0019_database_last_active_owner_invariant.sql`.
 - Production identity state: initialized Owner, organization, active membership, and active session.
-- The latest merge (`PR #46`) changed only isolated E2E tests, not Worker runtime code. The deployed runtime therefore remains version 145. CI's current health check compares a static release label; it does not cryptographically prove that a deployed Worker bundle was built from the exact latest Git SHA. Treat exact commit-to-deployment provenance as a remaining release-gate improvement, not as verified.
+- Recent merges (`PR #46`–`#48`) changed E2E tests and documentation, not Worker runtime code. Worker version 147 has the same script ETag as version 145. CI's current health check compares a static release label; it does not cryptographically prove that a deployed Worker bundle was built from the exact latest Git SHA. Treat exact commit-to-deployment provenance as a remaining release-gate improvement, not as verified.
 
 ### Verified automated coverage
 
@@ -88,7 +88,7 @@ The supported UI locales are currently English (`en`), Khmer (`km`), and Simplif
 ### Remaining release blockers
 
 1. Complete browser-based authenticated end-to-end review of the full UI and user journeys. Automated Worker tests do not substitute for browser/device testing; no physical iPhone test is claimed.
-2. Finish the broader security review of all mutation, credential, scheduled execution, and concurrency paths, including independent review of the production execution boundary.
+2. Finish the broader security review of all mutation, credential, scheduled execution, and concurrency paths, including independent review of the production execution boundary. Credential E2E now includes cross-organization visibility/deletion checks and rejects common unsafe custom endpoint forms; DNS resolution/rebinding checks are still required before any outbound custom-endpoint request is implemented.
 3. Build and security-review a production-isolated task executor with resource bounds, network/secret isolation, cancellation, retries, artifacts, and auditability. Keep it disabled until the design and cost are explicitly approved. Cloudflare's current [Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/) lists no Containers usage on Workers Free; usage is included with the $5/month Workers Paid plan and can incur additional usage charges. No paid container service has been enabled.
 4. Keep production AI inference locked until a sufficiently fresh, authoritative free-tier quota signal and fail-closed enforcement are available, and the Owner explicitly approves free-only inference. No paid fallback is permitted.
 5. Define any additional target locales before expanding beyond `en`, `km`, and `zh`; translations must be complete and pass dictionary/UI parity. Thai remains prohibited.

@@ -218,6 +218,56 @@ try {
     body: { username: "e2e_developer", password: "Developer-Test-Password-2026", role: "developer" }
   });
   expectStatus(developerCreate, 201, "owner creates developer");
+  assert.equal(developerCreate.data.member.role, "developer");
+  const developerLogin = await request("/api/auth/login", {
+    method: "POST", body: { username: "e2e_developer", password: "Developer-Test-Password-2026" }
+  });
+  expectStatus(developerLogin, 200, "developer login");
+  const developerCookie = developerLogin.cookie;
+  const developerMe = await request("/api/auth/me", { cookie: developerCookie });
+  expectStatus(developerMe, 200, "developer session");
+  assert.equal(developerMe.data.user.role, "developer");
+
+  const developerProject = await request("/api/projects", {
+    method: "POST", cookie: developerCookie,
+    body: { name: "Developer E2E Project", description: "Developer permitted project fixture" }
+  });
+  expectStatus(developerProject, 201, "developer creates project");
+  const developerProjectId = developerProject.data.project.id;
+  expectStatus(await request(`/api/projects/${developerProjectId}`, {
+    method: "PATCH", cookie: developerCookie,
+    body: { description: "Developer updated project" }
+  }), 200, "developer updates project");
+  expectStatus(await request("/api/agents", {
+    method: "POST", cookie: developerCookie,
+    body: { name: "Developer Forbidden Agent", department: "coding" }
+  }), 403, "developer cannot create agents");
+  expectStatus(await request("/api/security", { cookie: developerCookie }), 403,
+    "developer cannot access security administration");
+  expectStatus(await request("/api/providers", { cookie: developerCookie }), 403,
+    "developer cannot access provider administration");
+  expectStatus(await request("/api/usage/policy", {
+    method: "PATCH", cookie: developerCookie, body: { allowAiExecution: true }
+  }), 403, "developer cannot change AI execution policy");
+
+  const developerWorkflow = await request("/api/workflows", {
+    method: "POST", cookie: developerCookie,
+    body: { projectId: developerProjectId, name: "Developer E2E Workflow", steps: [{ title: "Developer task", description: "Role boundary fixture" }] }
+  });
+  expectStatus(developerWorkflow, 201, "developer creates workflow");
+  const developerWorkflowId = developerWorkflow.data.workflow.id;
+  expectStatus(await request(`/api/workflows/${developerWorkflowId}/decision`, {
+    method: "POST", cookie: developerCookie, body: { decision: "approved" }
+  }), 403, "developer cannot approve workflow");
+  expectStatus(await request(`/api/workflows/${developerWorkflowId}/enqueue`, {
+    method: "POST", cookie: developerCookie, body: { mode: "dry_run" }
+  }), 403, "developer cannot enqueue workflow execution");
+
+  const developerCreate = await request("/api/security/members", {
+    method: "POST", cookie: ownerCookie,
+    body: { username: "e2e_developer", password: "Developer-Test-Password-2026", role: "developer" }
+  });
+  expectStatus(developerCreate, 201, "owner creates developer");
   const developerLogin = await request("/api/auth/login", {
     method: "POST", body: { username: "e2e_developer", password: "Developer-Test-Password-2026" }
   });

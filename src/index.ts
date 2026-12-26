@@ -2287,7 +2287,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "assistant-message-rate-limit-atomicity-20261226-0022",
+        releaseId: env.CF_VERSION_METADATA?.tag || null,
         workerVersion: env.CF_VERSION_METADATA?.id ? {
           id: env.CF_VERSION_METADATA.id,
           tag: env.CF_VERSION_METADATA.tag || null,

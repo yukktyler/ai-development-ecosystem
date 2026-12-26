@@ -40,6 +40,7 @@ try {
     });
     assert.equal(health.status, "ok");
     assert.equal(health.database, "connected");
+    assert.equal(health.releaseId, expectedSha, "health release identity must match the exact deployed commit");
     assert.equal(health.workerVersion?.tag, expectedSha, "browser must be served by the exact commit under test");
 
     const languageValues = await page.locator("#language-select option").evaluateAll(options => options.map(option => option.value));

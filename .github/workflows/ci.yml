@@ -133,7 +133,7 @@ jobs:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
         run: |
           set -euo pipefail
-          expected_release="assistant-message-rate-limit-atomicity-20261226-0022"
+          expected_release="$GITHUB_SHA"
           expected_sha="$GITHUB_SHA"
           deployed=""
           for attempt in {1..24}; do

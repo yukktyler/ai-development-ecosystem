@@ -963,8 +963,8 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
               j.next_retry_at, j.lease_expires_at, j.created_at, j.started_at, j.finished_at,
               (SELECT a.retryable FROM execution_attempts a WHERE a.execution_job_id = j.id AND a.organization_id = j.organization_id ORDER BY a.attempt_number DESC LIMIT 1) AS last_attempt_retryable,
               p.name AS project_name, w.workflow_type AS workflow_name
-       FROM execution_jobs j JOIN projects p ON p.id = j.project_id
-       JOIN workflow_runs w ON w.id = j.workflow_run_id
+       FROM execution_jobs j JOIN projects p ON p.id = j.project_id AND p.organization_id = j.organization_id
+       JOIN workflow_runs w ON w.id = j.workflow_run_id AND w.organization_id = j.organization_id
        WHERE ${conditions.join(" AND ")}
        ORDER BY j.created_at DESC LIMIT 100`
     ).bind(...bindings).all();
@@ -1058,8 +1058,8 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
         `SELECT ws.id, ws.step_name, ws.status, ws.attempt, ws.result_json, ws.error_json,
                 t.title AS task_title, t.status AS task_status, t.output_json AS task_output_json
          FROM workflow_steps ws
-         JOIN workflow_runs w ON w.id = ws.workflow_run_id
-         JOIN projects p ON p.id = w.project_id AND p.organization_id = ?
+         JOIN workflow_runs w ON w.id = ws.workflow_run_id AND w.organization_id = ?
+         JOIN projects p ON p.id = w.project_id AND p.organization_id = w.organization_id
          LEFT JOIN tasks t ON t.id = ws.task_id AND t.project_id = p.id
          WHERE ws.workflow_run_id = (
            SELECT workflow_run_id FROM execution_jobs WHERE id = ? AND organization_id = ?

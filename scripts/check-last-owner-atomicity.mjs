@@ -7,11 +7,19 @@ const end = source.indexOf("\nasync function handleAuth(", start + 10);
 assert.ok(start >= 0 && end > start, "security handler must exist");
 const handler = source.slice(start, end);
 
-assert.match(handler, /UPDATE memberships SET role = \?, status = \? WHERE user_id = \? AND organization_id = \? AND \(role <> 'owner' OR status <> 'active' OR \(\? = 'owner' AND \? = 'active'\) OR \(SELECT COUNT\(\*\) FROM memberships other JOIN users owner_user ON owner_user\.id = other\.user_id WHERE other\.organization_id = memberships\.organization_id AND other\.user_id <> memberships\.user_id AND other\.role = 'owner' AND other\.status = 'active' AND owner_user\.status = 'active'\) >= 1\)/,
-  "last active Owner demotion/suspension must be guarded inside the atomic UPDATE");
-assert.match(handler, /const update = await env\.DB\.batch\(\[[\s\S]*DELETE FROM auth_sessions WHERE user_id = \? AND organization_id = \? AND \? <> 'active' AND EXISTS \(SELECT 1 FROM memberships WHERE user_id = \? AND organization_id = \? AND role = \? AND status = \?\)/,
-  "session revocation must only follow a successfully applied membership status change");
-assert.match(handler, /if \(\(update\[0\]\?\.meta\?\.changes \|\| 0\) !== 1\) \{[\s\S]*at least one active Owner[\s\S]*409/,
-  "a lost atomic Owner guard must return a conflict and not report success");
+assert.ok(handler.includes('const protectLastOwner = target.role === "owner" && target.status === "active"'),
+  "last-owner pre-check must only run when changing an active Owner");
+assert.match(handler, /if \(protectLastOwner\) \{[\s\S]*SELECT COUNT\(\*\) AS count FROM memberships m JOIN users u ON u\.id = m\.user_id[\s\S]*owners\?\.count \|\| 0\) <= 1/,
+  "application pre-check must reject demotion or suspension of the last active Owner");
+assert.match(handler, /update = await env\.DB\.batch\(\[[\s\S]*UPDATE memberships SET role = \?, status = \? WHERE user_id = \? AND organization_id = \?[\s\S]*DELETE FROM auth_sessions WHERE user_id = \? AND organization_id = \? AND \? <> 'active'/,
+  "membership change and organization-scoped session revocation must remain in one D1 batch");
+assert.ok(handler.includes('if (protectLastOwner) return json({ error: "The organization must retain at least one active Owner." }, 409);'),
+  "database last-owner trigger races must fail closed with HTTP 409");
 
-console.log("✓ Last active Owner protection is enforced atomically with organization-scoped session revocation.");
+assert.match(handler, /if \(\(update\[0\]\?\.meta\?\.changes \|\| 0\) < 1\) \{[\s\S]*Membership changed before this update[\s\S]*409/,
+  "a membership update with no matched row must conflict, while trigger side effects may increase D1 changes");
+assert.ok(handler.includes("D1's changes count includes rows modified by AFTER triggers") &&
+  handler.includes("zero means the membership row was not matched"),
+  "membership update accounting must allow session-revocation trigger side effects");
+
+console.log("✓ Last active Owner protection is enforced by pre-check plus atomic database trigger, while non-Owner status changes remain available.");

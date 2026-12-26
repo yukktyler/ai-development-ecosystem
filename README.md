@@ -63,22 +63,34 @@ Automated endpoint tests are not a substitute for authenticated end-to-end brows
 
 ## Current completion status
 
-The production control-plane foundation is deployed. The latest verified baseline recorded for this status update is:
+The production control-plane and security-tested workflow foundation are deployed. The latest verified baseline recorded for this status update is:
 
-- Main commit: `8408f73459b573d81d8a2bf64489fd0f7ebfa3c6`
-- GitHub CI run: `#321` — successful.
-- Cloudflare Workers Build: successful for the same commit.
-- Worker version: `140` — 100% traffic.
+- Main commit: `74c9b9778200c7e3b54a86dc790d5b7e95c7d196`
+- GitHub CI run: `#331` — successful on that exact commit.
+- Cloudflare Worker version: `143` — 100% production traffic.
+- Worker Version ID: `53beea3c-b405-44b5-9f5c-1ab38f0b51ab`.
 - D1 migration ledger: through `0019_database_last_active_owner_invariant.sql`.
-- Production identity state: one initialized Owner, one organization, one active membership, and an active session.
+- Production identity state: initialized Owner, organization, active membership, and active session.
 
-The remaining release blockers are:
+### Verified automated coverage
 
-1. Complete authenticated end-to-end tests for Owner bootstrap (new isolated test database), login/logout/session expiry, organization switching/isolation, role permissions, workflow approval, and execution controls.
-2. Finish the security review of every mutation path, including execution events/attempts and concurrency boundaries.
-3. Implement and verify a production-isolated executor with explicit approval, bounded resources, cancellation, retries, artifact handling, and auditability. Keep it disabled until its security gates pass.
-4. Establish a trustworthy quota-enforcement signal for Workers AI. Aggregated or sampled analytics and delayed billing reports must not be treated as real-time hard limits.
-5. Complete language parity checks for every advertised locale. Thai language and Thai script are prohibited throughout the repository and product.
-6. Run the full release gate against the final commit and verify the matching Cloudflare deployment.
+The isolated local Worker + D1 end-to-end suite now covers:
 
-Do not describe the entire ecosystem as complete until these blockers are closed. Free-first operation, tenant isolation, no secret exposure, no paid fallback, and the Thai-script prohibition are release invariants.
+- One-time Owner bootstrap, secure session cookies, login/password verification, logout, expiry, and session revocation.
+- Login throttling, same-origin mutation protection, and Owner/Admin/Viewer permission boundaries.
+- Multi-organization login selection and organization-bound project isolation.
+- Workflow approval, duplicate/stale decision rejection, rejection cleanup, concurrent approve/reject races, and Owner-only dry-run enqueue.
+- No live AI provider calls or paid fallback during these tests.
+
+The supported UI locales are currently English (`en`), Khmer (`km`), and Simplified Chinese (`zh`). Their current dictionary and static UI-string parity checks pass. This is not a claim that every world language is supported. Thai language and Thai script remain prohibited everywhere.
+
+### Remaining release blockers
+
+1. Complete browser-based authenticated end-to-end review of the full UI and user journeys. Automated Worker tests do not substitute for browser/device testing; no physical iPhone test is claimed.
+2. Finish the broader security review of all mutation, credential, scheduled execution, and concurrency paths, including independent review of the production execution boundary.
+3. Build and security-review a production-isolated task executor with resource bounds, network/secret isolation, cancellation, retries, artifacts, and auditability. Keep it disabled until the design and cost are explicitly approved. Cloudflare's current [Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/) lists no Containers usage on Workers Free; usage is included with the $5/month Workers Paid plan and can incur additional usage charges. No paid container service has been enabled.
+4. Keep production AI inference locked until a sufficiently fresh, authoritative free-tier quota signal and fail-closed enforcement are available, and the Owner explicitly approves free-only inference. No paid fallback is permitted.
+5. Define any additional target locales before expanding beyond `en`, `km`, and `zh`; translations must be complete and pass dictionary/UI parity. Thai remains prohibited.
+6. Run the final release gate against the exact latest `main` SHA, verify its Worker version and 100% traffic, and verify required D1 migration state.
+
+Do not describe the entire ecosystem as complete until these blockers are closed. Free-first operation, tenant isolation, no secret exposure, no paid fallback, explicit AI approval, and the Thai-script prohibition are release invariants.

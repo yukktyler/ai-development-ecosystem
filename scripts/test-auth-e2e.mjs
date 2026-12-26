@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -296,10 +297,52 @@ try {
   expectStatus(await request("/api/auth/me", { cookie: ownerCookie }), 200,
     "owner session remains active after viewer revocation and logout");
 
+  const expiryLogin = await request("/api/auth/login", {
+    method: "POST",
+    body: { username: OWNER_USERNAME, password: OWNER_PASSWORD, organizationId: firstOrganizationId }
+  });
+  expectStatus(expiryLogin, 200, "owner login before session expiry test");
+  const expiredToken = expiryLogin.cookie.replace("__Host-aide_session=", "");
+  const expiredTokenHash = createHash("sha256").update(expiredToken).digest("base64url");
+  runWrangler(["d1", "execute", "ai-development-ecosystem", "--local", "--command",
+    `UPDATE auth_sessions SET expires_at = '2000-01-01T00:00:00Z' WHERE token_hash = '${expiredTokenHash}'`]);
+  expectStatus(await request("/api/auth/me", { cookie: expiryLogin.cookie }), 401,
+    "expired session must stop authenticating");
+
+  const viewerSuspensionLogin = await request("/api/auth/login", {
+    method: "POST", body: { username: VIEWER_USERNAME, password: VIEWER_PASSWORD }
+  });
+  expectStatus(viewerSuspensionLogin, 200, "viewer login before membership suspension");
+  const ownerSecuritySnapshot = await request("/api/security", { cookie: ownerCookie });
+  expectStatus(ownerSecuritySnapshot, 200, "owner security snapshot before membership suspension");
+  const viewerMembershipSnapshot = ownerSecuritySnapshot.data.members.find(member => member.id === viewerId);
+  assert.ok(viewerMembershipSnapshot, "owner must see the viewer membership in the active organization");
+  assert.equal(viewerMembershipSnapshot.role, "viewer");
+  assert.equal(viewerMembershipSnapshot.status, "active");
+  const suspension = await request(`/api/security/members/${viewerId}`, {
+    method: "PATCH", cookie: ownerCookie, body: { status: "suspended" }
+  });
+  expectStatus(suspension, 200, "owner suspends viewer membership");
+  expectStatus(await request("/api/auth/me", { cookie: viewerSuspensionLogin.cookie }), 401,
+    "suspended membership must revoke its active session");
+  expectStatus(await request(`/api/security/members/${viewerId}`, {
+    method: "PATCH", cookie: ownerCookie, body: { status: "active" }
+  }), 200, "owner restores viewer membership");
+
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    expectStatus(await request("/api/auth/login", {
+      method: "POST", body: { username: "e2e_throttle", password: "incorrect-password" }
+    }), 401, `invalid login attempt ${attempt}`);
+  }
+  expectStatus(await request("/api/auth/login", {
+    method: "POST", body: { username: "e2e_throttle", password: "incorrect-password" }
+  }), 429, "login rate limit blocks the ninth attempt");
+
+
   const finalStatus = await request("/api/auth/status");
   expectStatus(finalStatus, 200, "final auth status");
   assert.equal(finalStatus.data.initialized, true);
-  console.log("✓ Authenticated Worker E2E: bootstrap, password/session lifecycle, CSRF, role boundaries, multi-organization isolation, workflow approval races, rejection cleanup, and dry-run enqueue.");
+  console.log("✓ Authenticated Worker E2E: bootstrap, password/session lifecycle, expiry, membership suspension, login throttling, CSRF, role boundaries, multi-organization isolation, workflow approval races, rejection cleanup, and dry-run enqueue.");
 } finally {
   child.kill("SIGTERM");
   await Promise.race([new Promise(resolve => child.once("exit", resolve)), delay(5000)]);

@@ -63,16 +63,16 @@ Automated endpoint tests are not a substitute for authenticated end-to-end brows
 
 ## Current completion status
 
-The production control-plane, model registry, task-planning, collaboration, and safety foundations are deployed. The latest verified release baseline on 2026-12-26 is:
+The current release status must always be evaluated against the latest `main` SHA, not a hardcoded commit copied into this document. The authoritative release evidence is:
 
-- Main commit: `a78c65a15a9c93aeb7226352b00610c33667b8d5`.
-- GitHub Actions CI run: [#409](https://github.com/yukktyler/ai-development-ecosystem/actions/runs/51894676528) — completed successfully for this exact SHA. All 38 steps passed, including TypeScript, Worker bundle validation, localization and Thai-script policy, registry/router/collaboration checks, fail-closed execution-gate checks, authenticated local Worker security E2E, production endpoint smoke tests, and deployed release/protected-endpoint verification.
-- Cloudflare Worker version: `164` — receives 100% of production traffic.
-- Worker Version ID: `9b333b20-b834-4792-837d-b2983d2b45d1`.
-- Worker Deployment ID: `e9dbc198-ac98-4708-af7a-c6a7174bc634`.
-- Worker version tag and deployment source commit: `a78c65a15a9c93aeb7226352b00610c33667b8d5`, matching the exact Main commit.
-- Production D1 migration ledger: `0001_initial.sql` through `0020_public_ai_model_catalog.sql`, verified directly against production.
-- Open pull requests: none at the time of this verification.
+- The latest successful GitHub Actions **CI** run for the current `main` SHA.
+- The Cloudflare Worker version whose `workers/tag` and deployment source commit exactly match that SHA.
+- The deployment record showing 100% traffic on that version.
+- Production health and protected-endpoint checks, plus the production D1 migration ledger.
+
+A successful pull-request check or an earlier successful Main deployment does not verify a newer Main commit. Do not report a release as complete until all release invariants in this README have been checked on the same SHA.
+
+The CI pipeline now also runs a deployed Chromium browser smoke suite after a Main deployment. It checks the public login shell, security headers, initialized auth status, exact Worker release identity, supported locale options, prohibited-script policy, JavaScript runtime errors, and horizontal overflow at mobile-web and desktop-web viewport sizes. This automated browser smoke is not a full authenticated application journey and is not physical-device testing.
 
 ### What is implemented
 

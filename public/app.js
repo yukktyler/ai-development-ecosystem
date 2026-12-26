@@ -91,10 +91,26 @@ $("login-form").addEventListener("submit", async (event) => {
       method: "POST",
       body: JSON.stringify({
         username: $("login-username").value,
-        password: $("login-password").value
+        password: $("login-password").value,
+        organizationId: $("login-organization").value || undefined
       })
     });
+    if (data.requiresOrganizationSelection) {
+      const selector = $("login-organization");
+      selector.replaceChildren();
+      for (const organization of data.organizations || []) {
+        const option = document.createElement("option");
+        option.value = organization.id;
+        option.textContent = organization.name + " · " + organization.role;
+        selector.append(option);
+      }
+      $("login-organization-field").classList.remove("hidden");
+      showMessage(authMessage, "Choose a workspace, then sign in again.");
+      return;
+    }
     $("login-password").value = "";
+    $("login-organization-field").classList.add("hidden");
+    $("login-organization").replaceChildren();
     showMessage(authMessage, "");
     showWorkspace(data.user);
   } catch (error) {

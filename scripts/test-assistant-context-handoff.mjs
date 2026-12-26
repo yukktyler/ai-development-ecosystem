@@ -11,6 +11,15 @@ const graph = {
     { taskId: planId + ":task:2", order: 2, specialist: "Analyst", objective: "Evaluate the evidence", deliverable: "Analysis", dependsOn: [planId + ":task:1"], status: "ready" }
   ]
 };
+const firstTaskPreview = buildAssistantTaskContext({
+  version: 1,
+  planId,
+  tasks: [{ taskId: planId + ":task:1", order: 1, specialist: "Research", objective: "Collect facts", deliverable: "Evidence summary", dependsOn: [], status: "blocked" }]
+}, planId + ":task:1");
+assert.equal(firstTaskPreview.specialist, "Research");
+assert.equal(firstTaskPreview.dependencyResults.length, 0);
+assert.equal(firstTaskPreview.providerCallAllowed, false);
+
 const context = buildAssistantTaskContext(graph, planId + ":task:2");
 assert.equal(context.specialist, "Analyst");
 assert.equal(context.dependencyResults.length, 1);
@@ -33,7 +42,10 @@ for (const token of [
   'buildAssistantTaskContext({ version: 1, planId: run.id, tasks }, task.taskId)',
   'providerCallAllowed: false',
   'aiExecutionEnabled: false',
-  'TASK_NOT_READY'
+  'TASK_NOT_READY',
+  'const previewOnly = task.status === "blocked" && task.dependsOn.length === 0',
+  'run.status === "paused" && run.provider_calls_allowed === 0 && run.paid_fallback_allowed === 0',
+  'previewOnly, providerCallAllowed: false'
 ]) assert.ok(source.includes(token), token);
 if (/\u0E00-\u0E7F/u.test(source)) throw new Error("Thai script is prohibited.");
 console.log("✓ Specialist context handoff is tenant-scoped, dependency-gated, bounded, and explicitly non-executing.");

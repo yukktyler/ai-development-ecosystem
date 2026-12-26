@@ -81,7 +81,7 @@ try {
   await page.getByText("Request saved. AI execution remains paused; no model was called.").waitFor({ timeout: 15000 });
   await page.locator("#assistant-messages").getByText("Create a simple project plan for a demo website.").waitFor();
 
-  await page.locator("#open-projects").click();
+  await page.locator('.workspace-nav [data-page="projects"]').click();
   await page.locator("#projects-center:not(.hidden)").waitFor();
   await page.locator("#project-name").fill("Browser Journey Project");
   await page.locator("#project-description").fill("Created by authenticated browser E2E.");
@@ -90,7 +90,7 @@ try {
   await page.locator("#projects-back").click();
   await page.locator("#dashboard-home").waitFor({ state: "visible" });
 
-  await page.locator("#open-providers").click();
+  await page.locator('.workspace-nav [data-page="providers"]').click();
   await page.locator("#provider-center:not(.hidden)").waitFor();
   await page.locator("#model-explorer").waitFor();
   await page.locator("#model-catalog-status").waitFor();
@@ -100,7 +100,7 @@ try {
   console.log("PASS mobile: Owner bootstrap, authenticated assistant, project creation, provider catalog, logout-ready dashboard, no overflow");
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.locator("#open-workflows").click();
+  await page.locator('.workspace-nav [data-page="workflows"]').click();
   await page.locator("#workflows-center:not(.hidden)").waitFor();
   await page.locator("#workflow-form").waitFor();
   await page.locator("#workflows-back").click();
@@ -155,7 +155,7 @@ try {
     assert.equal(securityButtonHidden, fixture.role === "developer" || fixture.role === "viewer",
       `${fixture.role}: Security Center visibility must match Owner/Admin access`);
     if (fixture.role === "admin") {
-      await page.locator("#open-security").click();
+      await page.locator('.workspace-nav [data-page="security"]').click();
       await page.locator("#security-center:not(.hidden)").waitFor({ timeout: 15000 });
       await page.locator("#security-back").click();
       await page.locator("#dashboard-home").waitFor({ state: "visible" });

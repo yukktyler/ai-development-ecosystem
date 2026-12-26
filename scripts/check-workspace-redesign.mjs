@@ -23,7 +23,7 @@ for (const id of [
 ]) assert.ok(ids.includes(id), `Existing functional control #${id} must be preserved`);
 
 for (const page of ["overview","assistant","models","providers","projects","agents","workflows","security","settings"]) {
-  assert.ok(shell.includes(`data-page="${page}"`), `Missing navigation page: ${page}`);
+  assert.ok(shell.includes(`["${page}",`), `Missing navigation page: ${page}`);
 }
 for (const id of ["open-providers","open-projects","open-agents","open-workflows","open-security","open-usage"]) {
   assert.ok(app.includes('$("' + id + '")') || app.includes("$(\'" + id + "\')"), `Existing module action #${id} must remain`);
@@ -35,4 +35,17 @@ assert.match(i18n, /"AI Models"/);
 assert.match(i18n, /"AI Workspace":"កន្លែងធ្វើការ AI"/);
 assert.match(i18n, /"AI Workspace":"AI 工作区"/);
 assert.doesNotMatch(shell, /[\u0E00-\u0E7F]/, "Thai script is prohibited");
-console.log("✓ New responsive workspace shell preserves existing functional controls, localization, access navigation and accessibility foundations.");
+
+assert.match(shell, /\["projects","Code Workspace"\]/);
+assert.match(shell, /\["agents","AI Teams"\]/);
+assert.match(shell, /\["workflows","Automation"\]/);
+assert.match(shell, /command-overview/);
+assert.match(shell, /command-metrics/);
+assert.match(shell, /theme-toggle/);
+assert.match(shell, /<svg viewBox=/);
+assert.match(css, /AI Command Center × Apple Liquid Glass/);
+assert.match(css, /data-theme="light"/);
+assert.match(i18n, /"Code Workspace":"កន្លែងធ្វើការកូដ"/);
+assert.match(i18n, /"AI Teams":"ក្រុម AI"/);
+assert.match(i18n, /"Automation"\s*:\s*"ស្វ័យប្រវត្តិកម្ម"/);
+console.log("✓ AI Command Center × Liquid Glass shell preserves existing controls, access boundaries, Khmer/Chinese localization, responsive behavior and execution safeguards.");

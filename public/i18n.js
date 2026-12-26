@@ -339,6 +339,11 @@
       "Previous": "មុន",
       "Next": "បន្ទាប់",
       "No pricing data in this catalog snapshot. Models remain disabled until a separate reviewed integration and approval.": "Snapshot កាតាឡុកនេះមិនមានទិន្នន័យតម្លៃទេ។ Models នៅតែបិទ រហូតដល់មានការតភ្ជាប់ដែលបានពិនិត្យ និងការអនុម័តដាច់ដោយឡែក។",
+      "Unified AI": "AI រួម",
+      "272 models": "272 Models",
+      "Modality": "ប្រភេទសមត្ថភាព",
+      "Page": "ទំព័រ",
+      "Page 1 of 1": "ទំព័រ 1 នៃ 1",
     },
     zh: {
       "Language":"语言","Secure workspace":"安全工作区",
@@ -669,6 +674,11 @@
       "Previous": "上一页",
       "Next": "下一页",
       "No pricing data in this catalog snapshot. Models remain disabled until a separate reviewed integration and approval.": "此目录快照不包含价格信息。模型将保持禁用，直到单独完成集成审核并获得批准。",
+      "Unified AI": "统一 AI",
+      "272 models": "272 个模型",
+      "Modality": "模态",
+      "Page": "页",
+      "Page 1 of 1": "第 1 页，共 1 页",
     }
   };
   const supported = new Set(["en","km","zh"]);

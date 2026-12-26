@@ -1628,7 +1628,7 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       "SELECT u.id, m.status, m.role FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.id = ? AND m.organization_id = ?"
     ).bind(memberMatch[1], user.organization_id).first<{ id: string; status: string; role: string }>();
     if (!target) return json({ error: "Member not found" }, 404);
-    console.log("MEMBER_PATCH_TARGET_DIAGNOSTIC", {
+    console.error("MEMBER_PATCH_TARGET_DIAGNOSTIC", {
       pathId: memberMatch[1], targetId: target.id, actorId: user.id,
       organizationId: user.organization_id, targetRole: target.role, targetStatus: target.status
     });

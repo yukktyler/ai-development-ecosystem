@@ -73,6 +73,8 @@ jobs:
         run: npm run test:last-owner-atomicity
       - name: Verify release identity consistency
         run: npm run test:release-identity
+      - name: Run authenticated local Worker end-to-end security tests
+        run: npm run test:auth-e2e
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

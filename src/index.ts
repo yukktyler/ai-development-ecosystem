@@ -402,7 +402,7 @@ async function handleProjects(request: Request, env: Env, path: string): Promise
       return json({ error: "Public project sharing is not enabled yet." }, 400);
     }
     const defaultBranch = typeof body.defaultBranch === "string" ? body.defaultBranch.trim() : "main";
-    const repository = parseRepositoryUrl(body.repositoryUrl);
+    const repository = body.repositoryUrl === undefined ? null : parseRepositoryUrl(body.repositoryUrl);
 
     if (!name || name.length > 100 || /[\x00-\x1F\x7F]/.test(name) ||
         description.length > 2000 || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(description) ||

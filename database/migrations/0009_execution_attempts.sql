@@ -21,5 +21,3 @@ CREATE INDEX IF NOT EXISTS idx_execution_attempts_org_created
   ON execution_attempts(organization_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_execution_attempts_job_number
   ON execution_attempts(execution_job_id, attempt_number DESC);
-
-INSERT OR IGNORE INTO d1_migrations(name) VALUES ('0009_execution_attempts.sql');

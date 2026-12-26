@@ -17,5 +17,3 @@ CREATE INDEX idx_ai_policies_org ON organization_ai_policies(organization_id);
 
 INSERT INTO organization_ai_policies (id, organization_id)
 SELECT lower(hex(randomblob(16))), id FROM organizations;
-
-INSERT INTO d1_migrations(name) VALUES ('0005_ai_usage_policy.sql');

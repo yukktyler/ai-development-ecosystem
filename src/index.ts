@@ -1649,10 +1649,12 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
       ).bind(user.organization_id).first<{ count: number }>();
       if ((owners?.count || 0) <= 1) return json({ error: "The organization must retain at least one active Owner." }, 409);
     }
+    const protectLastOwner = target.role === "owner" && target.status === "active" &&
+      (nextRole !== "owner" || nextStatus !== "active");
     const update = await env.DB.batch([
       env.DB.prepare(
-        "UPDATE memberships SET role = ?, status = ? WHERE user_id = ? AND organization_id = ? AND (role <> 'owner' OR status <> 'active' OR (? = 'owner' AND ? = 'active') OR (SELECT COUNT(*) FROM memberships other JOIN users owner_user ON owner_user.id = other.user_id WHERE other.organization_id = memberships.organization_id AND other.user_id <> memberships.user_id AND other.role = 'owner' AND other.status = 'active' AND owner_user.status = 'active') >= 1)"
-      ).bind(nextRole, nextStatus, target.id, user.organization_id, nextRole, nextStatus),
+        "UPDATE memberships SET role = ?, status = ? WHERE user_id = ? AND organization_id = ? AND (? = 0 OR EXISTS (SELECT 1 FROM memberships other JOIN users owner_user ON owner_user.id = other.user_id WHERE other.organization_id = memberships.organization_id AND other.user_id <> memberships.user_id AND other.role = 'owner' AND other.status = 'active' AND owner_user.status = 'active'))"
+      ).bind(nextRole, nextStatus, target.id, user.organization_id, protectLastOwner ? 1 : 0),
       env.DB.prepare(
         "DELETE FROM auth_sessions WHERE user_id = ? AND organization_id = ? AND ? <> 'active' AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ? AND organization_id = ? AND role = ? AND status = ?)"
       ).bind(target.id, user.organization_id, nextStatus, target.id, user.organization_id, nextRole, nextStatus)

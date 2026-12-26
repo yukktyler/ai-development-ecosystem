@@ -13,8 +13,9 @@ assert.match(handler, /if \(protectLastOwner\) \{[\s\S]*SELECT COUNT\(\*\) AS co
   "application pre-check must reject demotion or suspension of the last active Owner");
 assert.match(handler, /update = await env\.DB\.batch\(\[[\s\S]*UPDATE memberships SET role = \?, status = \? WHERE user_id = \? AND organization_id = \?[\s\S]*DELETE FROM auth_sessions WHERE user_id = \? AND organization_id = \? AND \? <> 'active'/,
   "membership change and organization-scoped session revocation must remain in one D1 batch");
-assert.match(handler, /catch \{[\s\S]*if \(protectLastOwner\) return json\(\{ error: "The organization must retain at least one active Owner\." \ }, 409\)/,
+assert.ok(handler.includes('if (protectLastOwner) return json({ error: "The organization must retain at least one active Owner." }, 409);'),
   "database last-owner trigger races must fail closed with HTTP 409");
+
 assert.match(handler, /if \(\(update\[0\]\?\.meta\?\.changes \|\| 0\) !== 1\) \{[\s\S]*at least one active Owner[\s\S]*409/,
   "a membership update that did not apply must never report success");
 

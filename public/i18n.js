@@ -356,6 +356,7 @@
       "Planning preview · execution locked": "ការមើលផែនការជាមុន · ការដំណើរការត្រូវបានចាក់សោ",
       "Quality control": "ការត្រួតពិនិត្យគុណភាព",
       "Unified workspace: ": "Workspace រួម៖ ",
+      "Unified workspace:": "Workspace រួម៖",
       "Final semantic review is still required.": "នៅតែត្រូវការការត្រួតពិនិត្យខ្លឹមសារចុងក្រោយ។",
     },
     zh: {
@@ -704,6 +705,7 @@
       "Planning preview · execution locked": "规划预览 · 执行已锁定",
       "Quality control": "质量控制",
       "Unified workspace: ": "统一工作区：",
+      "Unified workspace:": "统一工作区：",
       "Final semantic review is still required.": "仍需进行最终语义审核。",
     }
   };

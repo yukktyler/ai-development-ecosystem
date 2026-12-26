@@ -43,6 +43,10 @@ function showWorkspace(user) {
 }
 
 function showLogin() {
+  $("login-organization-field").classList.add("hidden");
+  $("login-organization").required = false;
+  $("login-organization").disabled = true;
+  $("login-organization").replaceChildren();
   dashboard.classList.add("hidden");
   $("provider-center").classList.add("hidden");
   $("usage-center").classList.add("hidden");
@@ -104,12 +108,16 @@ $("login-form").addEventListener("submit", async (event) => {
         option.textContent = organization.name + " · " + organization.role;
         selector.append(option);
       }
+      selector.required = true;
+      selector.disabled = false;
       $("login-organization-field").classList.remove("hidden");
       showMessage(authMessage, "Choose a workspace, then sign in again.");
       return;
     }
     $("login-password").value = "";
     $("login-organization-field").classList.add("hidden");
+    $("login-organization").required = false;
+    $("login-organization").disabled = true;
     $("login-organization").replaceChildren();
     showMessage(authMessage, "");
     showWorkspace(data.user);

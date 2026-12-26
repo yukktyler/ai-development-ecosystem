@@ -30,15 +30,52 @@ export function evaluateAssistantExecutionGate(input) {
 
 function assertGraph(graph) {
   if (!graph || graph.version !== 1 || !Array.isArray(graph.tasks) ||
-      typeof graph.planId !== "string" || graph.tasks.length < 1 || graph.tasks.length > 12) {
+      typeof graph.planId !== "string" || !graph.planId.trim() ||
+      graph.tasks.length < 1 || graph.tasks.length > 12) {
     throw new TypeError("A valid assistant execution graph is required.");
   }
-  const ids = new Set(graph.tasks.map(task => task.taskId));
-  if (ids.size !== graph.tasks.length || graph.tasks.some(task =>
-    !task || typeof task.taskId !== "string" || !Array.isArray(task.dependsOn) ||
-    task.dependsOn.some(id => !ids.has(id)))) {
-    throw new TypeError("Execution graph task identifiers or dependencies are invalid.");
+
+  const ids = new Set();
+  for (const task of graph.tasks) {
+    if (!task || typeof task !== "object" || Array.isArray(task) ||
+        typeof task.taskId !== "string" || !task.taskId.trim() ||
+        typeof task.specialist !== "string" || !task.specialist.trim() ||
+        typeof task.objective !== "string" || !task.objective.trim() ||
+        typeof task.deliverable !== "string" || !task.deliverable.trim() ||
+        !Array.isArray(task.dependsOn) ||
+        !["blocked", "ready", "running", "succeeded", "failed"].includes(task.status) ||
+        task.dependsOn.some(id => typeof id !== "string" || !id.trim())) {
+      throw new TypeError("Execution graph task data is invalid.");
+    }
+    if (ids.has(task.taskId)) {
+      throw new TypeError("Execution graph task identifiers must be unique.");
+    }
+    ids.add(task.taskId);
   }
+
+  const dependencies = new Map();
+  for (const task of graph.tasks) {
+    const uniqueDependencies = new Set(task.dependsOn);
+    if (uniqueDependencies.size !== task.dependsOn.length ||
+        uniqueDependencies.has(task.taskId) ||
+        task.dependsOn.some(id => !ids.has(id))) {
+      throw new TypeError("Execution graph task dependencies are invalid.");
+    }
+    dependencies.set(task.taskId, task.dependsOn);
+  }
+
+  // Reject cyclic dependency graphs before any task can be claimed.
+  const visiting = new Set();
+  const visited = new Set();
+  const visit = taskId => {
+    if (visiting.has(taskId)) throw new TypeError("Execution graph dependencies must be acyclic.");
+    if (visited.has(taskId)) return;
+    visiting.add(taskId);
+    for (const dependencyId of dependencies.get(taskId) || []) visit(dependencyId);
+    visiting.delete(taskId);
+    visited.add(taskId);
+  };
+  for (const task of graph.tasks) visit(task.taskId);
 }
 
 function requireGate(gate) {

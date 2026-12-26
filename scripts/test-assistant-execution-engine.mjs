@@ -74,4 +74,21 @@ assert.throws(() => buildAssistantTaskContext(state, "missing-task"), /does not 
 const oversizedState = { ...state, tasks: state.tasks.map((task, index) => index === 0 ? { ...task, result: "x".repeat(1500) } : task) };
 assert.throws(() => buildAssistantTaskContext(oversizedState, state.tasks[1].taskId, 1000), /size limit/);
 
-console.log("✓ Execution state machine enforces approval, free-model allowlist, dependency context handoff, and result aggregation.");
+const graphTask = (taskId, dependsOn = []) => ({
+  taskId, order: 1, specialist: "QA", objective: "Validate graph",
+  deliverable: "Validation report", dependsOn, status: "blocked"
+});
+const malformedGraphs = [
+  { ...original, tasks: [null] },
+  { ...original, tasks: [graphTask("duplicate"), graphTask("duplicate")] },
+  { ...original, tasks: [graphTask("self", ["self"])] },
+  { ...original, tasks: [graphTask("unknown", ["missing"])] },
+  { ...original, tasks: [graphTask("duplicate-dependency"), graphTask("child", ["duplicate-dependency", "duplicate-dependency"])] },
+  { ...original, tasks: [graphTask("cycle-a", ["cycle-b"]), graphTask("cycle-b", ["cycle-a"])] }
+];
+for (const malformed of malformedGraphs) {
+  assert.throws(() => claimNextAssistantTask(malformed, gate),
+    /Execution graph|dependencies|task data|identifiers/);
+}
+
+console.log("✓ Execution state machine enforces approval, free-model allowlist, dependency context handoff, cycle rejection, and result aggregation.");

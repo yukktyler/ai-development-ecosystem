@@ -6,7 +6,7 @@ const source = readFileSync("src/index.ts", "utf8");
 function section(startName, endName) {
   const start = source.indexOf(`async function ${startName}(`);
   const end = endName
-    ? source.indexOf(`\\nasync function ${endName}(`, start + 10)
+    ? source.indexOf(`\nasync function ${endName}(`, start + 10)
     : source.length;
   assert.ok(start >= 0 && end > start, `${startName} handler must exist`);
   return source.slice(start, end);
@@ -117,7 +117,7 @@ for (const marker of [
 assert.match(handlers.assistant, /if \(path === "\/api\/assistant\/messages" && request\.method === "POST"\)[\s\S]*sameOrigin\(request\)/,
   "assistant message writes must enforce same-origin mutation requests");
 
-if (/[\\u0E00-\\u0E7F]/u.test(source)) {
+if (/[\u0E00-\u0E7F]/u.test(source)) {
   throw new Error("Thai script is prohibited.");
 }
 

@@ -5,7 +5,7 @@ if(rows.length!==272) throw new Error(`Expected 272 models, found ${rows.length}
 for(const id of ["openai/o4-mini","@cf/zai-org/glm-4.7-flash","@cf/google/gemma-4-26b-a4b-it"]) if(!migration.includes(id)) throw new Error("Missing model: "+id);
 if(!/catalog_only INTEGER NOT NULL DEFAULT 1/.test(migration)) throw new Error("Catalog must default to catalog-only.");
 if(!/enabled INTEGER NOT NULL DEFAULT 0/.test(migration)) throw new Error("All catalog models must default to disabled.");
-if(/[\\u0E00-\\u0E7F]/u.test(migration)) throw new Error("Thai script is prohibited.");
+if (/[\u0E00-\u0E7F]/u.test(migration)) throw new Error("Thai script is prohibited.");
 const ids=[...migration.matchAll(/VALUES \('([^']+)'/g)].map(x=>x[1]);
 if(new Set(ids).size!==272) throw new Error("Model IDs must be unique.");
 console.log("✓ Imported 272 public AI models across 36 providers; all remain catalog-only and disabled.");

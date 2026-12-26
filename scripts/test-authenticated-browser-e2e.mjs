@@ -57,9 +57,8 @@ try {
 
     const landing = await page.goto(BASE_URL, { waitUntil: "networkidle", timeout: 30000 });
     assert.equal(landing?.status(), 200, `${viewport.name}: landing page`);
-    await page.locator("#setup-panel:not(.hidden)").waitFor({ state: "visible" });
-
     if (viewport.name === "mobile") {
+      await page.locator("#setup-panel:not(.hidden)").waitFor({ state: "visible" });
       await page.locator("#bootstrap-key").fill(BOOTSTRAP_KEY);
       await page.locator("#setup-username").fill(OWNER_USERNAME);
       await page.locator("#setup-display").fill("Browser Test Owner");
@@ -91,6 +90,7 @@ try {
       await page.locator("#logout").click();
       await page.locator("#login-panel:not(.hidden)").waitFor();
     } else {
+      await page.locator("#login-panel:not(.hidden)").waitFor({ state: "visible" });
       await page.locator("#login-username").fill(OWNER_USERNAME);
       await page.locator("#login-password").fill(OWNER_PASSWORD);
       await page.getByRole("button", { name: "Sign in" }).click();

@@ -2130,7 +2130,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         status: "ok",
         service: "ai-development-ecosystem-api",
         database: "connected",
-        releaseId: "execution-state-org-integrity-20261226-0020"
+        releaseId: "atomic-last-owner-protection-20261226-0021"
       });
     } catch {
       return json({

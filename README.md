@@ -63,38 +63,40 @@ Automated endpoint tests are not a substitute for authenticated end-to-end brows
 
 ## Current completion status
 
-The production control-plane and security-tested workflow foundation are deployed. The latest verified release baseline on 2026-12-26 is:
+The production control-plane, model registry, task-planning, collaboration, and safety foundations are deployed. The latest verified release baseline on 2026-12-26 is:
 
-- Main commit: `6b1d5faed5090d120a8001e71944d33ad001518d`.
-- GitHub Actions CI run: [#375](https://github.com/yukktyler/ai-development-ecosystem/actions/runs/51887220063) — completed successfully for that exact SHA, including TypeScript, Worker bundle validation, localization and Thai-script policy, AI execution safety, database integrity, authenticated local Worker E2E, production smoke tests, and deployed release/protected-endpoint verification.
-- Cloudflare Worker version: `155` — currently receives 100% of production traffic.
-- Worker Version ID: `1e261150-71af-4b8e-96cf-0be845bfa298`.
-- Worker Deployment ID: `a6591cfd-ec4b-4d9d-8959-659b0328924f`.
-- Worker version tag: `6b1d5faed5090d120a8001e71944d33ad001518d`, matching the exact Main commit.
-- Cloudflare Workers Builds production deploy command now tags each Worker version with the injected `WORKERS_CI_COMMIT_SHA`; main-branch CI requires the health endpoint's `workerVersion.tag` to equal `GITHUB_SHA`.
-- D1 migration ledger: through `0019_database_last_active_owner_invariant.sql`, verified directly against production.
-- Production identity state: initialized Owner, organization, active membership, and active session.
+- Main commit: `a78c65a15a9c93aeb7226352b00610c33667b8d5`.
+- GitHub Actions CI run: [#409](https://github.com/yukktyler/ai-development-ecosystem/actions/runs/51894676528) — completed successfully for this exact SHA. All 38 steps passed, including TypeScript, Worker bundle validation, localization and Thai-script policy, registry/router/collaboration checks, fail-closed execution-gate checks, authenticated local Worker security E2E, production endpoint smoke tests, and deployed release/protected-endpoint verification.
+- Cloudflare Worker version: `164` — receives 100% of production traffic.
+- Worker Version ID: `9b333b20-b834-4792-837d-b2983d2b45d1`.
+- Worker Deployment ID: `e9dbc198-ac98-4708-af7a-c6a7174bc634`.
+- Worker version tag and deployment source commit: `a78c65a15a9c93aeb7226352b00610c33667b8d5`, matching the exact Main commit.
+- Production D1 migration ledger: `0001_initial.sql` through `0020_public_ai_model_catalog.sql`, verified directly against production.
+- Open pull requests: none at the time of this verification.
 
-### Verified automated coverage
+### What is implemented
 
-The isolated local Worker + D1 end-to-end suite covers:
+- Production Cloudflare Worker + Static Assets + D1 control plane and responsive PWA shell.
+- Authentication, organization/tenant isolation, role-based authorization, encrypted credential storage, audit events, and database integrity safeguards.
+- Public model catalog and unified registry/explorer foundations. Catalog entries remain catalog-only unless separately and safely enabled.
+- Deterministic task planning, routing previews, durable task state, dependency/context handoff, sequential specialist coordination, mechanical quality checks, and workspace manifest foundations.
+- Workers AI adapter and quota-reservation/preflight foundations, tested without production inference.
+- CI checks for Thai-script prohibition, localization dictionary integrity, execution safety, tenant boundaries, and protected production endpoints.
 
-- One-time Owner bootstrap, secure session cookies, login/password verification, logout, expiry, and session revocation.
-- Login throttling, same-origin mutation protection, and Owner/Admin/Developer/Viewer permission boundaries, including Admin project/agent management and explicit protection of Owner accounts and AI policy.
-- Multi-organization login selection and organization-bound project isolation.
-- Workflow approval, duplicate/stale decision rejection, rejection cleanup, concurrent approve/reject races, and Owner-only dry-run enqueue.
-- Scheduled retry event tenant and execution-job ownership checks.
-- No live AI provider calls or paid fallback during these tests.
+### Remaining work and hard blockers
 
-The supported UI locales are currently English (`en`), Khmer (`km`), and Simplified Chinese (`zh`). Their current dictionary and static UI-string parity checks pass. This is not a claim that every world language is supported. Thai language and Thai script remain prohibited everywhere.
+1. **Authenticated browser E2E and UX review:** complete real browser-based journeys across the full application, including responsive/mobile browser behavior. Current CI validates the Worker/API and protected endpoints; it does not constitute a complete browser UI review. No physical iPhone test is claimed.
+2. **Independent security review:** obtain a separate review of credential handling, mutation boundaries, scheduled execution, concurrency, tenant isolation, and any future execution runtime. Before introducing outbound custom endpoints, implement and review DNS resolution/rebinding defenses.
+3. **Production-isolated project executor:** design and build a sandbox with resource limits, network and secret isolation, cancellation, timeouts/retries, artifact handling, and auditability. Keep it disabled until security-reviewed and any cost is explicitly approved. Cloudflare Containers are not a free Workers feature; no paid container service is enabled.
+4. **Real AI inference:** remains globally locked. The production assistant route does not call a model, and the specialist coordinator is not wired to a production execution route. Do not enable inference until an authoritative, sufficiently fresh quota signal and fail-closed enforcement are available **and** the Owner explicitly approves free-only inference. No paid fallback is allowed.
+5. **Quota assurance:** current reservation/preflight logic is not proof of real-time billable quota. Delayed or sampled usage data cannot safely guarantee a no-overage ceiling; keep the gate closed rather than infer available quota.
+6. **Localization expansion:** currently supported locales are English (`en`), Khmer (`km`), and Simplified Chinese (`zh`). Add further languages only when target locales are defined and full dictionary/UI parity is tested. Thai language and Thai script are prohibited everywhere.
+7. **Release discipline:** every future release must again pass CI, match the deployed Worker version tag/source SHA, receive 100% traffic, pass production endpoint/protected-route checks, and have required D1 migrations verified on the same latest Main SHA.
 
-### Remaining work and blockers
+### Safety and release invariants
 
-1. Complete authenticated browser-based end-to-end review of the full UI and user journeys. Automated Worker tests do not substitute for browser/device testing; no physical iPhone test is claimed.
-2. Complete an independent security review of mutation, credential, scheduled execution, concurrency, and production execution-boundary paths. Credential E2E already checks cross-organization visibility/deletion and rejects common unsafe custom endpoint forms; DNS resolution/rebinding defenses are required before any outbound custom-endpoint request is introduced.
-3. Design, build, and security-review a production-isolated task executor with resource bounds, network/secret isolation, cancellation, retries, artifacts, and auditability. Keep it disabled until its design and any cost are explicitly approved. Cloudflare Containers are not available as a free Workers feature; no paid container service has been enabled.
-4. Keep production AI inference locked until a sufficiently fresh, authoritative free-tier quota signal and fail-closed enforcement are available, and the Owner explicitly approves free-only inference. No paid fallback is permitted. Current collaboration tests use injected test adapters only; no production provider calls are made.
-5. Define any additional target locales before expanding beyond `en`, `km`, and `zh`; translations must be complete and pass dictionary/UI parity. Thai remains prohibited.
-6. Continue enforcing exact source-to-deployment SHA verification, 100% traffic verification, production endpoint checks, and D1 migration checks on every release.
-
-Do not describe the entire ecosystem as complete until these remaining work items are closed. Free-first operation, tenant isolation, no secret exposure, no paid fallback, explicit AI approval, and the Thai-script prohibition are release invariants.
+- Free-first operation; no paid services, APIs, models, or overages without explicit approval.
+- No live provider execution or autonomous project execution while the execution gate is locked.
+- No paid fallback, secret exposure, cross-tenant access, or Thai language/script.
+- Automated tests are not represented as full browser or physical-device testing.
+- Do not describe the ecosystem as a fully autonomous AI development service until all remaining work and blockers above are closed.

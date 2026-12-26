@@ -29,7 +29,8 @@
     "test:workflow-approval-integrity": "node scripts/check-workflow-approval-integrity.mjs",
     "test:execution-tenant-isolation": "node scripts/check-execution-tenant-isolation.mjs",
     "test:execution-state-org-integrity": "node scripts/check-execution-state-org-integrity.mjs",
-    "test:last-owner-atomicity": "node scripts/check-last-owner-atomicity.mjs"
+    "test:last-owner-atomicity": "node scripts/check-last-owner-atomicity.mjs",
+    "test:assistant-message-rate-limit-atomicity": "node scripts/check-assistant-message-rate-limit-atomicity.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

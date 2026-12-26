@@ -57,6 +57,8 @@ jobs:
         run: npm run test:workflow-approval-integrity
       - name: Verify execution tenant isolation
         run: npm run test:execution-tenant-isolation
+      - name: Verify execution state organization integrity
+        run: npm run test:execution-state-org-integrity
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
@@ -94,7 +96,7 @@ jobs:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
         run: |
           set -euo pipefail
-          expected_release="execution-tenant-boundaries-20261226-0019"
+          expected_release="execution-state-org-integrity-20261226-0020"
           deployed=""
           for attempt in {1..24}; do
             health="$(curl -fsS "$WORKER_URL/api/health" || true)"

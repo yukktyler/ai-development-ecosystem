@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
@@ -9,6 +10,7 @@ const OWNER_USERNAME = "browser_owner";
 const OWNER_PASSWORD = "Browser-Owner-Test-Password-2026";
 const CREDENTIAL_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const WRANGLER = ["exec", "--yes", "--package=wrangler@4.177.0", "--", "wrangler"];
+const PERSIST_DIR = ".wrangler/browser-e2e-state";
 
 function runWrangler(args) {
   const result = spawnSync("npm", [...WRANGLER, ...args], {
@@ -45,9 +47,10 @@ async function assertResponsive(page, name) {
   assert.equal(/[\u0E00-\u0E7F]/u.test(bodyText), false, "Thai script must not appear in the UI");
 }
 
-runWrangler(["d1", "migrations", "apply", "ai-development-ecosystem", "--local", "--force"]);
+rmSync(PERSIST_DIR, { recursive: true, force: true });
+runWrangler(["d1", "migrations", "apply", "ai-development-ecosystem", "--local", "--persist-to", PERSIST_DIR, "--force"]);
 const worker = spawn("npm", [
-  ...WRANGLER, "dev", "--local", "--ip", "127.0.0.1", "--port", "8787",
+  ...WRANGLER, "dev", "--local", "--persist-to", PERSIST_DIR, "--ip", "127.0.0.1", "--port", "8787",
   "--var", `OWNER_BOOTSTRAP_KEY:${BOOTSTRAP_KEY}`,
   "--var", `CREDENTIAL_ENCRYPTION_KEY:${CREDENTIAL_KEY}`,
   "--log-level", "error"

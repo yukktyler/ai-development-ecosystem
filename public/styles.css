@@ -183,7 +183,7 @@ td{color:#d4dce8}
  .provider-heading{align-items:center}
  .usage-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
  .security-grid,.policy-grid,.projects-grid,.agents-grid,.workflow-grid{grid-template-columns:1fr}
- #foundation .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #foundation{grid-template-columns:repeat(2,minmax(0,1fr))}
  .auth-grid{grid-template-columns:1fr}
 }
 @media(max-width:420px){
@@ -193,7 +193,7 @@ td{color:#d4dce8}
  .model-catalog-filters .field:first-child{grid-column:auto}
  .provider-heading{gap:8px}
  .provider-heading h2{font-size:19px}
- #foundation .grid{grid-template-columns:1fr}
+ #foundation{grid-template-columns:1fr}
  .assistant-composer{align-items:stretch;flex-direction:column}
  .assistant-composer button{align-self:flex-end}
 }

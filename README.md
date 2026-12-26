@@ -63,21 +63,22 @@ Automated endpoint tests are not a substitute for authenticated end-to-end brows
 
 ## Current completion status
 
-The production control-plane and security-tested workflow foundation are deployed. The latest verified baseline recorded for this status update is:
+The production control-plane and security-tested workflow foundation are deployed. The latest repository baseline verified on 2026-12-26 is:
 
-- Main commit: `74c9b9778200c7e3b54a86dc790d5b7e95c7d196`
-- GitHub CI run: `#331` — successful on that exact commit.
-- Cloudflare Worker version: `143` — 100% production traffic.
-- Worker Version ID: `53beea3c-b405-44b5-9f5c-1ab38f0b51ab`.
+- Main commit: `3a436f22b9e99cd29858b9b2e5cbf9a22ea9b616`.
+- GitHub CI run: `#356` — successful on that exact commit, including isolated authenticated Worker E2E and production protected-endpoint checks.
+- Cloudflare Worker version: `145` — 100% production traffic.
+- Worker Version ID: `028bb9b4-6c66-4b2d-a281-b5063c31c362`.
 - D1 migration ledger: through `0019_database_last_active_owner_invariant.sql`.
 - Production identity state: initialized Owner, organization, active membership, and active session.
+- The latest merge (`PR #46`) changed only isolated E2E tests, not Worker runtime code. The deployed runtime therefore remains version 145. CI's current health check compares a static release label; it does not cryptographically prove that a deployed Worker bundle was built from the exact latest Git SHA. Treat exact commit-to-deployment provenance as a remaining release-gate improvement, not as verified.
 
 ### Verified automated coverage
 
 The isolated local Worker + D1 end-to-end suite now covers:
 
 - One-time Owner bootstrap, secure session cookies, login/password verification, logout, expiry, and session revocation.
-- Login throttling, same-origin mutation protection, and Owner/Admin/Developer/Viewer permission boundaries.
+- Login throttling, same-origin mutation protection, and Owner/Admin/Developer/Viewer permission boundaries, including Admin project/agent management and explicit protection of Owner accounts and AI policy.
 - Multi-organization login selection and organization-bound project isolation.
 - Workflow approval, duplicate/stale decision rejection, rejection cleanup, concurrent approve/reject races, and Owner-only dry-run enqueue.
 - No live AI provider calls or paid fallback during these tests.

@@ -8,14 +8,14 @@ assert.ok(start >= 0 && end > start, "security handler must exist");
 const handler = source.slice(start, end);
 
 assert.ok(handler.includes('const protectLastOwner = target.role === "owner" && target.status === "active"'),
-  "last-owner protection must apply only when the active Owner is the target");
-assert.ok(handler.includes("(? = 0 OR EXISTS (SELECT 1 FROM memberships other"),
-  "active Owner changes must require another active Owner inside the atomic UPDATE");
-assert.ok(handler.includes("protectLastOwner ? 1 : 0"),
-  "the atomic UPDATE must receive the explicit Owner-protection flag");
-assert.match(handler, /const update = await env\.DB\.batch\(\[[\s\S]*DELETE FROM auth_sessions WHERE user_id = \? AND organization_id = \? AND \? <> 'active' AND EXISTS \(SELECT 1 FROM memberships WHERE user_id = \? AND organization_id = \? AND role = \? AND status = \?\)/,
-  "session revocation must only follow a successfully applied membership status change");
+  "last-owner pre-check must only run when changing an active Owner");
+assert.match(handler, /if \(protectLastOwner\) \{[\s\S]*SELECT COUNT\(\*\) AS count FROM memberships m JOIN users u ON u\.id = m\.user_id[\s\S]*owners\?\.count \|\| 0\) <= 1/,
+  "application pre-check must reject demotion or suspension of the last active Owner");
+assert.match(handler, /update = await env\.DB\.batch\(\[[\s\S]*UPDATE memberships SET role = \?, status = \? WHERE user_id = \? AND organization_id = \?[\s\S]*DELETE FROM auth_sessions WHERE user_id = \? AND organization_id = \? AND \? <> 'active'/,
+  "membership change and organization-scoped session revocation must remain in one D1 batch");
+assert.match(handler, /catch \{[\s\S]*if \(protectLastOwner\) return json\(\{ error: "The organization must retain at least one active Owner\." \ }, 409\)/,
+  "database last-owner trigger races must fail closed with HTTP 409");
 assert.match(handler, /if \(\(update\[0\]\?\.meta\?\.changes \|\| 0\) !== 1\) \{[\s\S]*at least one active Owner[\s\S]*409/,
-  "a lost atomic Owner guard must return a conflict and not report success");
+  "a membership update that did not apply must never report success");
 
-console.log("✓ Last active Owner protection is enforced atomically without blocking non-Owner membership changes.");
+console.log("✓ Last active Owner protection is enforced by pre-check plus atomic database trigger, while non-Owner status changes remain available.");

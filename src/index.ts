@@ -1651,14 +1651,28 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
     }
     const protectLastOwner = target.role === "owner" && target.status === "active" &&
       (nextRole !== "owner" || nextStatus !== "active");
-    const update = await env.DB.batch([
-      env.DB.prepare(
-        "UPDATE memberships SET role = ?, status = ? WHERE user_id = ? AND organization_id = ? AND (? = 0 OR EXISTS (SELECT 1 FROM memberships other JOIN users owner_user ON owner_user.id = other.user_id WHERE other.organization_id = memberships.organization_id AND other.user_id <> memberships.user_id AND other.role = 'owner' AND other.status = 'active' AND owner_user.status = 'active'))"
-      ).bind(nextRole, nextStatus, target.id, user.organization_id, protectLastOwner ? 1 : 0),
-      env.DB.prepare(
-        "DELETE FROM auth_sessions WHERE user_id = ? AND organization_id = ? AND ? <> 'active' AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ? AND organization_id = ? AND role = ? AND status = ?)"
-      ).bind(target.id, user.organization_id, nextStatus, target.id, user.organization_id, nextRole, nextStatus)
-    ]);
+    if (protectLastOwner) {
+      const owners = await env.DB.prepare(
+        "SELECT COUNT(*) AS count FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.role = 'owner' AND m.status = 'active' AND u.status = 'active'"
+      ).bind(user.organization_id).first<{ count: number }>();
+      if ((owners?.count || 0) <= 1) return json({ error: "The organization must retain at least one active Owner." }, 409);
+    }
+    let update: D1Result[];
+    try {
+      update = await env.DB.batch([
+        env.DB.prepare(
+          "UPDATE memberships SET role = ?, status = ? WHERE user_id = ? AND organization_id = ?"
+        ).bind(nextRole, nextStatus, target.id, user.organization_id),
+        env.DB.prepare(
+          "DELETE FROM auth_sessions WHERE user_id = ? AND organization_id = ? AND ? <> 'active' AND EXISTS (SELECT 1 FROM memberships WHERE user_id = ? AND organization_id = ? AND role = ? AND status = ?)"
+        ).bind(target.id, user.organization_id, nextStatus, target.id, user.organization_id, nextRole, nextStatus)
+      ]);
+    } catch {
+      // The database trigger is the final atomic guard if another request changes
+      // the Owner set after the pre-check. Never turn that race into success.
+      if (protectLastOwner) return json({ error: "The organization must retain at least one active Owner." }, 409);
+      throw new Error("Could not update member safely.");
+    }
     if ((update[0]?.meta?.changes || 0) !== 1) {
       return json({ error: "The organization must retain at least one active Owner. This membership was not changed." }, 409);
     }

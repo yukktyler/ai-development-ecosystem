@@ -22,7 +22,7 @@ assert.doesNotMatch(handler, /DELETE FROM auth_sessions WHERE user_id = \?\)\.bi
 
 // A session is bound to exactly one organization; existing sessions are backfilled.
 assert.match(sessionMigration, /ALTER TABLE auth_sessions[\s\S]*ADD COLUMN organization_id TEXT REFERENCES organizations\(id\)/);
-assert.match(sessionMigration, /UPDATE auth_sessions[\s\S]*SELECT m\.organization_id[\s\S]*WHERE m\.user_id = auth_sessions\.user_id/);
+assert.match(sessionMigration, /UPDATE auth_sessions[\s\S]*SELECT m\.organization_id[\s\S]*WHERE m\.user_id = auth_sessions\.user_id AND m\.status = 'active'/);
 assert.match(sessionMigration, /idx_auth_sessions_org_user_expiry/);
 assert.match(handler, /INSERT INTO auth_sessions \(id, user_id, organization_id, token_hash, expires_at\)/);
 assert.match(handler, /m\.organization_id = s\.organization_id/);

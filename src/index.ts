@@ -505,7 +505,7 @@ async function handleAgents(request: Request, env: Env, path: string): Promise<R
   if (path === "/api/agents" && request.method === "GET") {
     const result = await env.DB.prepare(
       `SELECT a.id, a.name, a.department, a.role_description, a.status, a.created_at,
-              (SELECT COUNT(*) FROM tasks t WHERE t.assigned_agent_id = a.id) AS assigned_task_count
+              (SELECT COUNT(*) FROM tasks t JOIN projects tp ON tp.id = t.project_id WHERE t.assigned_agent_id = a.id AND tp.organization_id = a.organization_id) AS assigned_task_count
        FROM agents a
        WHERE a.organization_id = ?
        ORDER BY a.created_at DESC, a.name COLLATE NOCASE`

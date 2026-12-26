@@ -27,6 +27,7 @@
     "test:specialist-coordinator": "node scripts/test-specialist-coordinator.mjs",
     "test:membership-isolation": "node scripts/check-membership-isolation.mjs",
     "test:api-authorization-matrix": "node scripts/check-api-authorization-matrix.mjs",
+    "test:agent-task-count-tenant-scope": "node scripts/check-agent-task-count-tenant-scope.mjs",
     "test:workflow-approval-integrity": "node scripts/check-workflow-approval-integrity.mjs",
     "test:execution-tenant-isolation": "node scripts/check-execution-tenant-isolation.mjs",
     "test:execution-state-org-integrity": "node scripts/check-execution-state-org-integrity.mjs",

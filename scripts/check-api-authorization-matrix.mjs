@@ -32,6 +32,7 @@ const handlers = {
 };
 
 for (const [name, handler] of Object.entries(handlers)) {
+  if (name === "auth") continue; // Login, bootstrap, and logout are intentionally public entry points.
   assert.match(handler, /const user = await currentUser\(request, env\)/,
     `${name} API must resolve its actor from the server-side session`);
   assert.match(handler, /if \(!user\) return json\(\{ error: "Authentication required" \}, 401\)/,

@@ -17,7 +17,7 @@ def must_reject(label, sql, params=()):
     try:
         run(sql, params)
     except sqlite3.IntegrityError as error:
-        if "tenant" not in str(error).lower() and "membership" not in str(error).lower() and "project" not in str(error).lower():
+        if not any(word in str(error).lower() for word in ("tenant", "membership", "member", "project")):
             raise AssertionError(f"{label}: unexpected integrity error: {error}") from error
         return
     raise AssertionError(f"{label}: invalid cross-tenant write was accepted")

@@ -140,3 +140,14 @@ jobs:
             endpoint_status="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL$endpoint")"
             test "$endpoint_status" = "401"
           done
+      - name: Install pinned Playwright browser runner
+        if: github.event_name == 'push'
+        run: |
+          npm install --no-save --package-lock=false --omit=dev playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Run deployed Chromium browser smoke tests
+        if: github.event_name == 'push'
+        env:
+          WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev
+          EXPECTED_WORKER_SHA: ${{ github.sha }}
+        run: node scripts/test-production-browser-smoke.mjs

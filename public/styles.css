@@ -140,7 +140,7 @@ table{width:100%;border-collapse:collapse}
 th,td{padding:10px 12px;border-bottom:1px solid var(--line-soft);text-align:left;font-size:11px}
 th{color:#aab8cb;font-weight:750;background:#111b29}
 td{color:#d4dce8}
-#foundation{margin-top:22px}
+#foundation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
 #foundation .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 #foundation article{border:1px solid var(--line);background:#111925;border-radius:17px;padding:16px}
 #foundation article p{font-size:11px}

@@ -51,7 +51,7 @@ assert.match(html, /id="assistant-workspace"[^>]*class="panel assistant-workspac
 assert.match(html, /class="assistant-chat-header"/);
 assert.match(html, /class="assistant-preview-badge"/);
 assert.match(css, /Chat with AI · dedicated Liquid Glass conversation workspace/);
-assert.match(css, /#assistant-workspace \\.assistant-message-user/);
+assert.match(css, /#assistant-workspace \.assistant-message-user/);
 assert.match(css, /font-size:16px;line-height:1\.45/);
 assert.match(i18n, /"Chat with AI":"ជជែកជាមួយ AI"/);
 assert.match(i18n, /"Chat with AI":"与 AI 对话"/);

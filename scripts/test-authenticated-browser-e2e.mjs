@@ -106,6 +106,8 @@ try {
       await page.locator("#open-workflows").click();
       await page.locator("#workflows-center:not(.hidden)").waitFor();
       await page.locator("#workflow-form").waitFor();
+      await page.locator("#workflows-back").click();
+      await page.locator("#dashboard-home").waitFor({ state: "visible" });
       await page.locator("#logout").click();
       await page.locator("#login-panel:not(.hidden)").waitFor();
     }

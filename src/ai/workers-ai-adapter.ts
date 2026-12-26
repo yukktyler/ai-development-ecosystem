@@ -27,8 +27,15 @@ const FREE_DAILY_NEURON_LIMIT = 10000;
 const SAFETY_BUFFER_NEURONS = 1000;
 const MAX_WORKERS_AI_INPUT_BYTES = 1_048_576;
 
-/** Serialize a bounded provider payload before quota estimation or execution. */
-export function serializeWorkersAiInput(input: Record<string, unknown>): string {
+/**
+ * Create the exact JSON-safe payload used for both quota estimation and the
+ * provider call. Passing the original object after measuring JSON.stringify()
+ * would allow getters/toJSON hooks to produce a different, larger payload.
+ */
+export function snapshotWorkersAiInput(input: Record<string, unknown>): {
+  serialized: string;
+  input: Record<string, unknown>;
+} {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("Workers AI input must be an object.");
   }
@@ -44,7 +51,16 @@ export function serializeWorkersAiInput(input: Record<string, unknown>): string 
   if (new TextEncoder().encode(serialized).byteLength > MAX_WORKERS_AI_INPUT_BYTES) {
     throw new RangeError("Workers AI input exceeds the 1 MiB safety limit.");
   }
-  return serialized;
+  const snapshot: unknown = JSON.parse(serialized);
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) {
+    throw new TypeError("Workers AI input must serialize to a JSON object.");
+  }
+  return { serialized, input: snapshot as Record<string, unknown> };
+}
+
+/** Serialize a bounded provider payload before quota estimation or execution. */
+export function serializeWorkersAiInput(input: Record<string, unknown>): string {
+  return snapshotWorkersAiInput(input).serialized;
 }
 
 export function estimateWorkersAiNeurons(
@@ -119,13 +135,13 @@ export async function invokeWorkersAi(
   });
   if (!gate.allowed) throw new Error("AI_EXECUTION_BLOCKED:" + gate.code);
   if (!binding || typeof binding.run !== "function") throw new Error("WORKERS_AI_BINDING_UNAVAILABLE");
-  const serializedInput = serializeWorkersAiInput(input);
-  const estimatedNeurons = estimateWorkersAiNeurons(gate.modelKey, serializedInput, maxOutputTokens);
+  const payload = snapshotWorkersAiInput(input);
+  const estimatedNeurons = estimateWorkersAiNeurons(gate.modelKey, payload.serialized, maxOutputTokens);
   const reservation = await reserveWorkersAiNeurons(database, snapshot, estimatedNeurons);
   if (!reservation.allowed || !reservation.reserved) {
     throw new Error("AI_QUOTA_BLOCKED:" + reservation.reason);
   }
-  return binding.run(gate.modelKey, input);
+  return binding.run(gate.modelKey, payload.input);
 }
 
 export type WorkersAiQuotaDatabase = {

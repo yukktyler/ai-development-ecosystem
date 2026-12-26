@@ -1,11 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+
 :root{
  color-scheme:dark;
  --bg:#090c12;--sidebar:#0d111a;--surface:#121925;--surface-2:#182231;--surface-3:#202c3d;
  --line:#263246;--line-soft:#1c2737;--text:#f3f6fb;--muted:#95a3b8;--muted-2:#718198;
  --accent:#8b9cff;--accent-2:#687ef5;--mint:#62dfbd;--green:#3bd6a2;--amber:#f2bd69;--red:#ff7d88;
  --radius-xl:26px;--radius-lg:20px;--radius-md:15px;--radius-sm:11px;
- --shadow:0 20px 70px #0005;--font: 'DM Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+ --shadow:0 20px 70px #0005;--font:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
  font-family:var(--font);background:var(--bg);color:var(--text);font-synthesis:none;
 }
 *{box-sizing:border-box}

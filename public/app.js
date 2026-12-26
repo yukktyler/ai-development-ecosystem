@@ -2003,37 +2003,6 @@ function renderAssistantTaskPlan(plan) {
     routePanel.append(routeNote);
     section.append(routePanel);
   }
-  const collaboration = plan?.collaboration;
-  if (collaboration && Array.isArray(collaboration.tasks)) {
-    const panel = document.createElement("section");
-    panel.className = "assistant-collaboration-preview";
-    const heading = document.createElement("strong");
-    heading.textContent = "Multi-AI collaboration";
-    const state = document.createElement("span");
-    state.textContent = "Planning preview · execution locked";
-    panel.append(heading, state);
-    const summary = document.createElement("p");
-    const routed = collaboration.tasks.filter(task => Array.isArray(task.candidateModelIds) && task.candidateModelIds.length).length;
-    summary.textContent = String(collaboration.tasks.length) + " specialist tasks · " + String(routed) + " with eligible model routes · " + String(collaboration.workspace?.artifactCount || 0) + " workspace artifacts";
-    panel.append(summary);
-    if (collaboration.qualityControl && Array.isArray(collaboration.qualityControl.checks)) {
-      const qualityTitle = document.createElement("strong");
-      qualityTitle.textContent = "Quality control";
-      const checks = document.createElement("ul");
-      checks.className = "assistant-collaboration-checks";
-      for (const check of collaboration.qualityControl.checks) {
-        const item = document.createElement("li");
-        item.textContent = (check.passed ? "✓ " : "○ ") + String(check.label || check.id || "Review check");
-        checks.append(item);
-      }
-      panel.append(qualityTitle, checks);
-    }
-    const workspace = document.createElement("p");
-    workspace.className = "assistant-collaboration-workspace";
-    workspace.textContent = "Unified workspace: " + String(collaboration.workspace?.status || "empty") + ". Final semantic review is still required.";
-    panel.append(workspace);
-    section.append(panel);
-  }
   const list = document.createElement("ol");
   list.className = "assistant-task-list";
   for (const task of tasks) {

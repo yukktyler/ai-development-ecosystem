@@ -3,7 +3,6 @@ import { buildFreeModelRoute } from "./ai/model-router.mjs";
 import { buildUnifiedModelRoutingPlan, inferRequestedModality } from "./ai/unified-model-router.mjs";
 import { buildUnifiedModelRegistry } from "./ai/unified-model-registry.mjs";
 import { buildAssistantExecutionGraph } from "./ai/task-orchestrator.mjs";
-import { buildUnifiedCollaborationPlan } from "./ai/unified-collaboration-engine.mjs";
 import { evaluateAssistantExecutionGate, buildAssistantTaskContext } from "./ai/execution-engine.mjs";
 
 export interface Env {
@@ -2045,19 +2044,6 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       operationalModels: modelCatalog,
       freeRoute: route
     });
-    const allPublicCatalogResult = await env.DB.prepare(
-      `SELECT model_id, name, author, modality, providers_json, catalog_only, enabled
-       FROM public_ai_model_catalog
-       ORDER BY name COLLATE NOCASE, model_id
-       LIMIT 500`
-    ).all<{
-      model_id: string; name: string; author: string | null; modality: string;
-      providers_json: string; catalog_only: number; enabled: number;
-    }>();
-    const canonicalRegistry = buildUnifiedModelRegistry({
-      publicCatalog: allPublicCatalogResult.results || [],
-      operationalModels: modelCatalog
-    });
     const orchestration = buildAssistantExecutionGraph(plan, planId);
     const executionGate = evaluateAssistantExecutionGate({
       globalLock: true,
@@ -2068,19 +2054,7 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
       modelKey: null,
       paidFallbackAllowed: false
     });
-    const collaboration = buildUnifiedCollaborationPlan({
-      planId,
-      plan,
-      routing: unifiedRouting,
-      registry: canonicalRegistry,
-      executionGate
-    });
-    const persistedPlan = {
-      ...plan,
-      unifiedRouting,
-      collaboration,
-      orchestration: { ...orchestration, executionGate }
-    };
+    const persistedPlan = { ...plan, unifiedRouting, orchestration: { ...orchestration, executionGate } };
     const reply = formatAssistantTaskPlan(plan);
     const taskRunStatements = [
       env.DB.prepare(

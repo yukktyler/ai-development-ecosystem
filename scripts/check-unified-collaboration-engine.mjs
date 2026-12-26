@@ -5,6 +5,7 @@ for(const x of ["buildUnifiedCollaborationPlan","reviewUnifiedDeliverables","ass
 for(const x of ["buildUnifiedCollaborationPlan","canonicalRegistry","collaboration,"])assert.ok(api.includes(x),x);
 for(const x of ["Multi-AI collaboration","Quality control","collaboration.qualityControl","collaboration.workspace"])assert.ok(app.includes(x),x);
 for(const x of ["Multi-AI collaboration","Quality control","Unified workspace: "])assert.ok(i18n.includes(x),x);
-if(/[\\u0E00-\\u0E7F]/u.test(source+api+app+i18n))throw new Error("Thai script is prohibited.");
-if(/fetch\\s*\\(|binding\\.run\\s*\\(|invokeWorkersAi\\s*\\(/.test(source))throw new Error("Planning must not call providers.");
+const combined=source+api+app+i18n;
+if(Array.from(combined).some(ch=>ch.codePointAt(0)>=0x0E00&&ch.codePointAt(0)<=0x0E7F))throw new Error("Thai script is prohibited.");
+if(source.includes("fetch(")||source.includes("binding.run(")||source.includes("invokeWorkersAi("))throw new Error("Planning must not call providers.");
 console.log("✓ Collaboration preview is integrated and provider-call-free.");

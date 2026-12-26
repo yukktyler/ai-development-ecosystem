@@ -3,7 +3,7 @@
   const dictionaries = {
     en: {},
     km: {
-      "Workspace":"កន្លែងធ្វើការ","Overview":"ទិដ្ឋភាពទូទៅ","AI Workspace":"កន្លែងធ្វើការ AI","AI Models":"ម៉ូដែល AI","Providers":"អ្នកផ្តល់សេវា","Projects":"គម្រោង","AI Agents":"ភ្នាក់ងារ AI","Tasks & Flows":"កិច្ចការ និងលំហូរការងារ","Security":"សុវត្ថិភាព","Settings":"ការកំណត់","AI Development Ecosystem":"ប្រព័ន្ធអភិវឌ្ឍន៍ AI",
+      "Overview":"ទិដ្ឋភាពទូទៅ","AI Workspace":"កន្លែងធ្វើការ AI","AI Models":"ម៉ូដែល AI","Providers":"អ្នកផ្តល់សេវា","Projects":"គម្រោង","AI Agents":"ភ្នាក់ងារ AI","Tasks & Flows":"កិច្ចការ និងលំហូរការងារ","Settings":"ការកំណត់",
       "Your unified command center for projects, models and AI teams.":"មជ្ឈមណ្ឌលបញ្ជាការរួមសម្រាប់គម្រោង ម៉ូដែល និងក្រុម AI របស់អ្នក។",
       "Describe an outcome and manage your conversations with the unified assistant.":"ពិពណ៌នាលទ្ធផលដែលអ្នកចង់បាន និងគ្រប់គ្រងការសន្ទនាជាមួយជំនួយការ AI រួម។",
       "Explore the unified public model catalog. Catalog entries are informational until separately approved.":"ស្វែងរកកាតាឡុកម៉ូដែលសាធារណៈរួម។ ទិន្នន័យក្នុងកាតាឡុកសម្រាប់ព័ត៌មានប៉ុណ្ណោះ រហូតដល់មានការអនុម័តដាច់ដោយឡែក។",
@@ -370,7 +370,7 @@
       "Final semantic review is still required.": "នៅតែត្រូវការការត្រួតពិនិត្យខ្លឹមសារចុងក្រោយ។",
     },
     zh: {
-      "Workspace":"工作空间","Overview":"总览","AI Workspace":"AI 工作区","AI Models":"AI 模型","Providers":"服务提供商","Projects":"项目","AI Agents":"AI 智能体","Tasks & Flows":"任务与流程","Security":"安全","Settings":"设置","AI Development Ecosystem":"AI 开发生态系统",
+      "Overview":"总览","AI Workspace":"AI 工作区","AI Models":"AI 模型","Providers":"服务提供商","Projects":"项目","AI Agents":"AI 智能体","Tasks & Flows":"任务与流程","Settings":"设置",
       "Your unified command center for projects, models and AI teams.":"统一管理项目、模型和 AI 团队的控制中心。",
       "Describe an outcome and manage your conversations with the unified assistant.":"描述目标，并通过统一助手管理对话。",
       "Explore the unified public model catalog. Catalog entries are informational until separately approved.":"浏览统一公共模型目录。目录条目仅供参考，需单独审批后方可使用。",

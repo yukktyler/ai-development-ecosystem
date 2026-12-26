@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const source = readFileSync("src/index.ts", "utf8");
 function section(name, nextName) {
   const start = source.indexOf(`async function ${name}(`);
-  const end = source.indexOf(`\nasync function ${nextName}(`, start + 10);
+  const end = nextName ? source.indexOf(`\nasync function ${nextName}(`, start + 10) : source.length;
   assert.ok(start >= 0 && end > start, `${name} must exist`);
   return source.slice(start, end);
 }
@@ -25,7 +25,7 @@ assert.match(scheduled, /UPDATE workflow_steps[\s\S]*p\.organization_id = \?[\s\
 assert.match(scheduled, /\.bind\(preview, job\.workflow_run_id, job\.organization_id, job\.id, job\.organization_id\)/,
   "scheduled dry-run tenant predicates must bind the job organization");
 
-const retry = section("scheduleDueExecutionRetries", "default");
+const retry = section("scheduleDueExecutionRetries", null);
 assert.match(retry, /UPDATE tasks[\s\S]*JOIN workflow_runs wr ON wr\.id = ws\.workflow_run_id JOIN projects p ON p\.id = wr\.project_id JOIN tasks t ON t\.id = ws\.task_id AND t\.project_id = p\.id[\s\S]*p\.organization_id = \?/,
   "retry task updates must join the owning organization and project");
 assert.match(retry, /UPDATE workflow_steps[\s\S]*p\.organization_id = \?[\s\S]*UPDATE workflow_runs[\s\S]*p\.organization_id = \?/,

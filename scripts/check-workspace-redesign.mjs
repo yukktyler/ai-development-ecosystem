@@ -23,7 +23,7 @@ for (const id of [
 ]) assert.ok(ids.includes(id), `Existing functional control #${id} must be preserved`);
 
 for (const page of ["overview","assistant","models","providers","projects","agents","workflows","security","settings"]) {
-  assert.ok(shell.includes(`data-page="${page}"`), `Missing navigation page: ${page}`);
+  assert.ok(shell.includes(`["${page}",`), `Missing navigation page: ${page}`);
 }
 for (const id of ["open-providers","open-projects","open-agents","open-workflows","open-security","open-usage"]) {
   assert.ok(app.includes('$("' + id + '")') || app.includes("$(\'" + id + "\')"), `Existing module action #${id} must remain`);

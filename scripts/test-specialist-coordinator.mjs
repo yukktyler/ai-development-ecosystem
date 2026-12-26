@@ -83,11 +83,16 @@ assert.equal(invalidOutput.completed, false);
 assert.equal(invalidOutput.blockedReason, "SPECIALIST_OUTPUT_INVALID");
 assert.equal(invalidOutput.graph.tasks[0].status, "failed");
 
-const timedOut = await coordinateAssistantTasks(graph, gate, async ({ signal }) => new Promise((resolve, reject) => {
-  signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
-}), { timeoutMs: 100, maxAttempts: 1 });
+let timeoutCalls = 0;
+const timedOut = await coordinateAssistantTasks(graph, gate, async ({ signal }) => {
+  timeoutCalls++;
+  return new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+  });
+}, { timeoutMs: 100, maxAttempts: 2 });
 assert.equal(timedOut.blockedReason, "SPECIALIST_TIMEOUT");
 assert.equal(timedOut.graph.tasks[0].failureCode, "SPECIALIST_TIMEOUT");
+assert.equal(timeoutCalls, 1);
 
 const controller = new AbortController();
 controller.abort();

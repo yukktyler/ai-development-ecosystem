@@ -11,7 +11,7 @@ assert.match(route, /status = \?, finished_at = CASE WHEN \? = 'rejected'[\s\S]*
   "only a pending workflow may transition");
 assert.match(route, /EXISTS \(SELECT 1 FROM approvals a WHERE a\.id = \? AND a\.organization_id = \? AND a\.status = 'pending'\)/,
   "workflow transition must require its pending organization approval");
-assert.match(route, /UPDATE approvals SET status = \?, reviewed_by = \?[\s\S]*a\.status = 'pending'[\s\S]*w\.status = \? AND p\.organization_id = \?/,
+assert.match(route, /UPDATE approvals SET status = \?, reviewed_by = \?[\s\S]*AND status = 'pending' AND EXISTS \(SELECT 1 FROM workflow_runs w JOIN projects p ON p\.id = w\.project_id WHERE w\.id = \? AND w\.status = \? AND p\.organization_id = \?\)/,
   "approval resolution must follow the matching workflow transition");
 assert.match(route, /const transition = await env\.DB\.batch\(statements\)/,
   "workflow and approval state must be committed in one D1 batch");

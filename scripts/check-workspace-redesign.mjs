@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync("public/index.html", "utf8");
+const css = readFileSync("public/styles.css", "utf8");
+const shell = readFileSync("public/redesign.js", "utf8");
+const app = readFileSync("public/app.js", "utf8");
+const i18n = readFileSync("public/i18n.js", "utf8");
+
+assert.match(html, /<script src="\/app\.js" defer><\/script>\s*<script src="\/redesign\.js" defer><\/script>/);
+assert.match(html, /<link rel="stylesheet" href="\/styles\.css"\s*\/>/);
+assert.match(css, /#dashboard\s*\{[^}]*grid-template-columns/);
+assert.match(css, /@media\s*\(max-width:\s*760px\)/);
+assert.match(css, /prefers-reduced-motion/);
+assert.doesNotMatch(css, /@import\s+url\(/);
+
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+assert.equal(new Set(ids).size, ids.length, "HTML must not contain duplicate element IDs");
+for (const id of [
+  "login-form","setup-form","logout","assistant-form","assistant-input",
+  "provider-form","model-catalog-list","project-form","agent-form","workflow-form",
+  "security-member-form","usage-policy-form"
+]) assert.ok(ids.includes(id), `Existing functional control #${id} must be preserved`);
+
+for (const page of ["overview","assistant","models","providers","projects","agents","workflows","security","settings"]) {
+  assert.ok(shell.includes(`data-page="${page}"`), `Missing navigation page: ${page}`);
+}
+for (const id of ["open-providers","open-projects","open-agents","open-workflows","open-security","open-usage"]) {
+  assert.ok(app.includes('$("' + id + '")') || app.includes("$(\'" + id + "\')"), `Existing module action #${id} must remain`);
+}
+assert.match(shell, /identitySlot\.append\(byId\("user-handle"\)\)/);
+assert.match(shell, /append\(byId\("logout"\)\)/);
+assert.match(i18n, /"AI Workspace"/);
+assert.match(i18n, /"AI Models"/);
+assert.match(i18n, /"AI Workspace":"កន្លែងធ្វើការ AI"/);
+assert.match(i18n, /"AI Workspace":"AI 工作区"/);
+assert.doesNotMatch(shell, /[\u0E00-\u0E7F]/, "Thai script is prohibited");
+console.log("✓ New responsive workspace shell preserves existing functional controls, localization, access navigation and accessibility foundations.");

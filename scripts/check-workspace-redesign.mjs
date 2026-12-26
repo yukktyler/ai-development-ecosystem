@@ -36,9 +36,9 @@ assert.match(i18n, /"AI Workspace":"កន្លែងធ្វើការ AI"/
 assert.match(i18n, /"AI Workspace":"AI 工作区"/);
 assert.doesNotMatch(shell, /[\u0E00-\u0E7F]/, "Thai script is prohibited");
 
-assert.match(shell, /data-page="projects"/);
-assert.match(shell, /data-page="agents"/);
-assert.match(shell, /data-page="workflows"/);
+assert.match(shell, /\["projects","Code Workspace"\]/);
+assert.match(shell, /\["agents","AI Teams"\]/);
+assert.match(shell, /\["workflows","Automation"\]/);
 assert.match(shell, /command-overview/);
 assert.match(shell, /command-metrics/);
 assert.match(shell, /theme-toggle/);

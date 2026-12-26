@@ -1248,7 +1248,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
          WHERE id IN (SELECT ws.task_id FROM workflow_steps ws JOIN workflow_runs wr ON wr.id = ws.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE ws.workflow_run_id = ? AND p.organization_id = ?)
            AND status = 'failed'
            AND EXISTS (SELECT 1 FROM execution_jobs j JOIN workflow_runs wr ON wr.id = j.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE j.id = ? AND j.organization_id = ? AND j.workflow_run_id = ? AND j.status = 'queued' AND p.organization_id = j.organization_id)`
-      ).bind(job.workflow_run_id, job.id, user.organization_id),
+      ).bind(job.workflow_run_id, user.organization_id, job.id, user.organization_id, job.workflow_run_id),
       env.DB.prepare(
         `UPDATE workflow_steps SET status = 'queued', result_json = NULL
          WHERE workflow_run_id = ? AND status = 'failed'
@@ -1290,11 +1290,11 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
     const cancelEventId = crypto.randomUUID();
     const batch = await env.DB.batch([
       env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message) SELECT ?, ?, ?, ?, 'cancelled', 'warning', 'Queued execution was cancelled by the Owner.' WHERE EXISTS (SELECT 1 FROM execution_jobs j JOIN workflow_runs w ON w.id = j.workflow_run_id JOIN projects p ON p.id = w.project_id WHERE j.id = ? AND j.organization_id = ? AND j.workflow_run_id = ? AND j.status = 'queued' AND p.organization_id = j.organization_id)")
-        .bind(cancelEventId, user.organization_id, job.id, job.workflow_run_id, job.id, user.organization_id),
+        .bind(cancelEventId, user.organization_id, job.id, job.workflow_run_id, job.id, user.organization_id, job.workflow_run_id),
       env.DB.prepare("UPDATE execution_jobs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_events WHERE id = ? AND organization_id = ?) AND EXISTS (SELECT 1 FROM workflow_runs w JOIN projects p ON p.id = w.project_id WHERE w.id = execution_jobs.workflow_run_id AND p.organization_id = execution_jobs.organization_id)")
         .bind(job.id, user.organization_id, cancelEventId, user.organization_id),
       env.DB.prepare("UPDATE tasks SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT ws.task_id FROM workflow_steps ws JOIN workflow_runs w ON w.id = ws.workflow_run_id JOIN projects p ON p.id = w.project_id WHERE ws.workflow_run_id = ? AND p.organization_id = ?) AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_events e JOIN execution_jobs j ON j.id = e.execution_job_id AND j.organization_id = e.organization_id JOIN workflow_runs w ON w.id = j.workflow_run_id JOIN projects p ON p.id = w.project_id WHERE e.id = ? AND e.organization_id = ? AND j.workflow_run_id = ? AND p.organization_id = e.organization_id)")
-        .bind(job.workflow_run_id, cancelEventId, user.organization_id),
+        .bind(job.workflow_run_id, user.organization_id, cancelEventId, user.organization_id, job.workflow_run_id),
       env.DB.prepare("UPDATE workflow_steps SET status = 'cancelled' WHERE workflow_run_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_events e JOIN execution_jobs j ON j.id = e.execution_job_id AND j.organization_id = e.organization_id JOIN workflow_runs w ON w.id = j.workflow_run_id JOIN projects p ON p.id = w.project_id WHERE e.id = ? AND e.organization_id = ? AND j.workflow_run_id = workflow_steps.workflow_run_id AND p.organization_id = e.organization_id)")
         .bind(job.workflow_run_id, cancelEventId, user.organization_id),
       env.DB.prepare("UPDATE workflow_runs SET status = 'cancelled', finished_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_events e JOIN execution_jobs j ON j.id = e.execution_job_id AND j.organization_id = e.organization_id JOIN projects p ON p.id = j.project_id WHERE e.id = ? AND e.organization_id = ? AND j.workflow_run_id = workflow_runs.id AND p.organization_id = e.organization_id)")

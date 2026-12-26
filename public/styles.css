@@ -212,3 +212,12 @@ td{color:#d4dce8}
 .assistant-routing-candidates-title{font-size:11px;color:#c1cafa;font-weight:750}
 .assistant-routing-candidates{display:grid;gap:8px}
 .assistant-routing-candidates>*{border:1px solid #303e58;background:#101a2a;border-radius:12px;padding:10px 12px;font-size:11px;color:#cbd5e4}
+
+.assistant-task-plan{margin-top:14px;border:1px solid #35435c;background:#101a28;border-radius:17px;padding:15px;display:grid;gap:11px}
+.assistant-task-plan-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.assistant-task-plan-heading strong{font-size:12px;color:#dfe6f3}
+.assistant-task-item{border:1px solid #2a394e;background:#141f2e;border-radius:13px;padding:12px;display:grid;gap:6px}
+.assistant-task-item-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.assistant-task-item-top strong{font-size:11px}
+.assistant-task-status{border:1px solid #46536c;background:#202c40;color:#c6d1e3;border-radius:999px;padding:4px 8px;font-size:9px;font-weight:700}
+.assistant-task-plan-note{font-size:10px;color:var(--muted-2)}

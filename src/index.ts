@@ -2156,9 +2156,12 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
   const contextMatch = path.match(/^\/api\/assistant\/plans\/([0-9a-f-]{36})\/context\/([1-9][0-9]?)$/i);
   if (contextMatch && request.method === "GET") {
     const run = await env.DB.prepare(
-      `SELECT id FROM assistant_task_runs
+      `SELECT id, status, provider_calls_allowed, paid_fallback_allowed
+       FROM assistant_task_runs
        WHERE id = ? AND organization_id = ?`
-    ).bind(contextMatch[1], user.organization_id).first<{ id: string }>();
+    ).bind(contextMatch[1], user.organization_id).first<{
+      id: string; status: string; provider_calls_allowed: number; paid_fallback_allowed: number;
+    }>();
     if (!run) return json({ error: "Assistant task plan not found." }, 404);
 
     const storedSteps = await env.DB.prepare(
@@ -2192,12 +2195,14 @@ async function handleAssistant(request: Request, env: Env, path: string): Promis
     const order = Number(contextMatch[2]);
     const task = tasks.find(candidate => candidate.order === order);
     if (!task) return json({ error: "Specialist task not found." }, 404);
-    if (task.status !== "ready" && task.status !== "running") {
+    const previewOnly = task.status === "blocked" && task.dependsOn.length === 0 &&
+      run.status === "paused" && run.provider_calls_allowed === 0 && run.paid_fallback_allowed === 0;
+    if (task.status !== "ready" && task.status !== "running" && !previewOnly) {
       return json({ error: "Specialist task is not ready for context handoff.", code: "TASK_NOT_READY" }, 409);
     }
     try {
       const context = buildAssistantTaskContext({ version: 1, planId: run.id, tasks }, task.taskId);
-      return json({ success: true, context, providerCallAllowed: false, aiExecutionEnabled: false });
+      return json({ success: true, context, previewOnly, providerCallAllowed: false, aiExecutionEnabled: false });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Specialist context is unavailable.";
       return json({ error: message, code: "SPECIALIST_CONTEXT_BLOCKED" }, 409);

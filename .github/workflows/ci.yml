@@ -63,6 +63,8 @@ jobs:
         run: npm run test:assistant-message-rate-limit-atomicity
       - name: Verify atomic last-owner protection
         run: npm run test:last-owner-atomicity
+      - name: Verify release identity consistency
+        run: npm run test:release-identity
       - name: Smoke-test production Worker endpoints
         env:
           WORKER_URL: https://ai-development-ecosystem.astersignal.workers.dev

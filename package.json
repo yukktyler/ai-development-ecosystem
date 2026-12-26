@@ -30,7 +30,8 @@
     "test:execution-tenant-isolation": "node scripts/check-execution-tenant-isolation.mjs",
     "test:execution-state-org-integrity": "node scripts/check-execution-state-org-integrity.mjs",
     "test:last-owner-atomicity": "node scripts/check-last-owner-atomicity.mjs",
-    "test:assistant-message-rate-limit-atomicity": "node scripts/check-assistant-message-rate-limit-atomicity.mjs"
+    "test:assistant-message-rate-limit-atomicity": "node scripts/check-assistant-message-rate-limit-atomicity.mjs",
+    "test:release-identity": "node scripts/check-release-identity.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

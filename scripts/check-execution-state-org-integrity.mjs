@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const source = readFileSync("src/index.ts", "utf8");
 function section(name, nextName) {
   const start = source.indexOf(`async function ${name}(`);
-  const end = source.indexOf(`\\nasync function ${nextName}(`, start + 10);
+  const end = source.indexOf(`\nasync function ${nextName}(`, start + 10);
   assert.ok(start >= 0 && end > start, `${name} handler must exist`);
   return source.slice(start, end);
 }

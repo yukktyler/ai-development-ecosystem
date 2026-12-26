@@ -106,7 +106,7 @@ jobs:
           node -e 'const d=JSON.parse(process.argv[1]); if(d.bootstrapConfigured!==true || d.credentialEncryptionConfigured!==true || typeof d.initialized!=="boolean") process.exit(1)' "$auth"
           me_status="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL/api/auth/me")"
           test "$me_status" = "401"
-          for endpoint in /api/providers /api/providers/models /api/providers/credentials /api/usage/policy /api/projects /api/workflows /api/executions /api/executions/export /api/executions/00000000-0000-0000-0000-000000000000/export /api/executions/monitoring /api/executions/analytics /api/security /api/security/audit /api/security/timeline; do
+          for endpoint in /api/providers /api/providers/models /api/providers/catalog /api/providers/credentials /api/usage/policy /api/projects /api/workflows /api/executions /api/executions/export /api/executions/00000000-0000-0000-0000-000000000000/export /api/executions/monitoring /api/executions/analytics /api/security /api/security/audit /api/security/timeline; do
             endpoint_status="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL$endpoint")"
             test "$endpoint_status" = "401"
           done
@@ -130,7 +130,7 @@ jobs:
           test "$deployed" = "yes"
           auth="$(curl -fsS "$WORKER_URL/api/auth/status")"
           node -e 'const d=JSON.parse(process.argv[1]); if(d.bootstrapConfigured!==true || d.credentialEncryptionConfigured!==true || typeof d.initialized!=="boolean") process.exit(1)' "$auth"
-          for endpoint in /api/auth/me /api/assistant/conversations /api/assistant/messages /api/assistant/conversations/00000000-0000-0000-0000-000000000000/messages /api/providers /api/providers/models /api/providers/credentials /api/usage/policy /api/projects /api/workflows /api/executions /api/executions/export /api/executions/00000000-0000-0000-0000-000000000000/export /api/executions/monitoring /api/executions/analytics /api/security /api/security/audit /api/security/timeline; do
+          for endpoint in /api/auth/me /api/assistant/conversations /api/assistant/messages /api/assistant/conversations/00000000-0000-0000-0000-000000000000/messages /api/providers /api/providers/models /api/providers/catalog /api/providers/credentials /api/usage/policy /api/projects /api/workflows /api/executions /api/executions/export /api/executions/00000000-0000-0000-0000-000000000000/export /api/executions/monitoring /api/executions/analytics /api/security /api/security/audit /api/security/timeline; do
             endpoint_status="$(curl -sS -o /dev/null -w '%{http_code}' "$WORKER_URL$endpoint")"
             test "$endpoint_status" = "401"
           done

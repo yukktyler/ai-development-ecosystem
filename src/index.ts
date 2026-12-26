@@ -1173,7 +1173,7 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       completedAt: new Date().toISOString()
     });
     const batch = await env.DB.batch([
-      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, lease_expires_at = datetime('now', '+' || timeout_seconds || ' seconds'), next_retry_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND attempt_count = ? AND (SELECT COUNT(*) FROM execution_jobs WHERE organization_id = ? AND status = 'running') < COALESCE((SELECT max_concurrent_runs FROM organization_ai_policies WHERE organization_id = ?), 1)")
+      env.DB.prepare("UPDATE execution_jobs SET status = 'running', attempt_count = attempt_count + 1, started_at = CURRENT_TIMESTAMP, lease_expires_at = datetime('now', '+' || timeout_seconds || ' seconds'), next_retry_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ? AND status = 'queued' AND attempt_count = ? AND EXISTS (SELECT 1 FROM workflow_runs w JOIN projects p ON p.id = w.project_id WHERE w.id = execution_jobs.workflow_run_id AND p.organization_id = execution_jobs.organization_id) AND (SELECT COUNT(*) FROM execution_jobs WHERE organization_id = ? AND status = 'running') < COALESCE((SELECT max_concurrent_runs FROM organization_ai_policies WHERE organization_id = ?), 1)")
         .bind(job.id, user.organization_id, job.attempt_count, user.organization_id, user.organization_id),
       env.DB.prepare(
         `INSERT INTO execution_attempts
@@ -1184,8 +1184,8 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       env.DB.prepare(
         `INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json)
          SELECT ?, ?, ?, ?, 'dry_run.started', 'info', 'Dry-run attempt started; no AI provider will be called.', ?
-         WHERE EXISTS (SELECT 1 FROM execution_attempts WHERE id = ? AND status = 'started')`
-      ).bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, JSON.stringify({ attemptNumber, idempotencyKey }), attemptId),
+         WHERE EXISTS (SELECT 1 FROM execution_attempts WHERE id = ? AND organization_id = ? AND status = 'started')`
+      ).bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, JSON.stringify({ attemptNumber, idempotencyKey }), attemptId, user.organization_id),
       env.DB.prepare("UPDATE tasks SET status = 'review', output_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN (SELECT ws.task_id FROM workflow_steps ws JOIN workflow_runs wr ON wr.id = ws.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE ws.workflow_run_id = ? AND p.organization_id = ?) AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs j JOIN workflow_runs wr ON wr.id = j.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE j.id = ? AND j.organization_id = ? AND j.workflow_run_id = ? AND j.status = 'running' AND p.organization_id = j.organization_id)")
         .bind(preview, job.workflow_run_id, user.organization_id, job.id, user.organization_id, job.workflow_run_id),
       env.DB.prepare("UPDATE workflow_steps SET status = 'review', result_json = ? WHERE workflow_run_id = ? AND status = 'queued' AND EXISTS (SELECT 1 FROM execution_jobs j JOIN workflow_runs wr ON wr.id = j.workflow_run_id JOIN projects p ON p.id = wr.project_id WHERE j.id = ? AND j.organization_id = ? AND j.workflow_run_id = workflow_steps.workflow_run_id AND j.status = 'running' AND p.organization_id = j.organization_id)")
@@ -1197,11 +1197,11 @@ async function handleExecutions(request: Request, env: Env, path: string): Promi
       env.DB.prepare(
         `UPDATE execution_attempts
          SET status = 'succeeded', result_json = ?, finished_at = CURRENT_TIMESTAMP, duration_ms = MAX(0, CAST((julianday(CURRENT_TIMESTAMP) - julianday(started_at)) * 86400000 AS INTEGER)), retryable = 0, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND status = 'started'
-           AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND status = 'completed')`
-      ).bind(preview, attemptId, job.id),
-      env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json) SELECT ?, ?, ?, ?, 'dry_run.completed', 'info', 'Dry-run completed; no AI provider was called and no usage was charged.', ? WHERE EXISTS (SELECT 1 FROM execution_attempts WHERE id = ? AND status = 'succeeded')")
-        .bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, JSON.stringify({ attemptNumber, idempotencyKey, providerRequestSent: false }), attemptId)
+         WHERE id = ? AND organization_id = ? AND status = 'started'
+           AND EXISTS (SELECT 1 FROM execution_jobs j JOIN workflow_runs w ON w.id = j.workflow_run_id JOIN projects p ON p.id = w.project_id WHERE j.id = ? AND j.organization_id = ? AND j.status = 'completed' AND p.organization_id = j.organization_id)`
+      ).bind(preview, attemptId, user.organization_id, job.id, user.organization_id),
+      env.DB.prepare("INSERT INTO execution_events (id, organization_id, execution_job_id, workflow_run_id, event_type, level, message, metadata_json) SELECT ?, ?, ?, ?, 'dry_run.completed', 'info', 'Dry-run completed; no AI provider was called and no usage was charged.', ? WHERE EXISTS (SELECT 1 FROM execution_attempts WHERE id = ? AND organization_id = ? AND status = 'succeeded')")
+        .bind(crypto.randomUUID(), user.organization_id, job.id, job.workflow_run_id, JSON.stringify({ attemptNumber, idempotencyKey, providerRequestSent: false }), attemptId, user.organization_id)
     ]);
     if ((batch[0]?.meta?.changes || 0) !== 1 || (batch[1]?.meta?.changes || 0) !== 1) {
       return json({ error: "This execution job has already been claimed or changed." }, 409);

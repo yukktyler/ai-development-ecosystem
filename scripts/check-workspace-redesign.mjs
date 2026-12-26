@@ -47,5 +47,14 @@ assert.match(css, /AI Command Center × Apple Liquid Glass/);
 assert.match(css, /data-theme="light"/);
 assert.match(i18n, /"Code Workspace":"កន្លែងធ្វើការកូដ"/);
 assert.match(i18n, /"AI Teams":"ក្រុម AI"/);
+assert.match(html, /id="assistant-workspace"[^>]*class="panel assistant-workspace"/);
+assert.match(html, /class="assistant-chat-header"/);
+assert.match(html, /class="assistant-preview-badge"/);
+assert.match(css, /Chat with AI · dedicated Liquid Glass conversation workspace/);
+assert.match(css, /#assistant-workspace \\.assistant-message-user/);
+assert.match(css, /font-size:16px;line-height:1\.45/);
+assert.match(i18n, /"Chat with AI":"ជជែកជាមួយ AI"/);
+assert.match(i18n, /"Chat with AI":"与 AI 对话"/);
+
 assert.match(i18n, /"Automation"\s*:\s*"ស្វ័យប្រវត្តិកម្ម"/);
 console.log("✓ AI Command Center × Liquid Glass shell preserves existing controls, access boundaries, Khmer/Chinese localization, responsive behavior and execution safeguards.");

@@ -62,4 +62,3 @@ BEGIN
   SELECT RAISE(ABORT, 'user is the last active owner of an organization');
 END;
 
-INSERT OR IGNORE INTO d1_migrations(name) VALUES ('0019_database_last_active_owner_invariant.sql');

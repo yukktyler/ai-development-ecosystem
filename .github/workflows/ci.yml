@@ -86,6 +86,12 @@ jobs:
         run: npm run test:last-owner-atomicity
       - name: Verify release identity consistency
         run: npm run test:release-identity
+      - name: Install pinned Playwright for authenticated browser journeys
+        run: |
+          npm install --no-save --package-lock=false --omit=dev playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Run authenticated browser journeys against isolated local D1
+        run: npm run test:browser-e2e
       - name: Run authenticated local Worker end-to-end security tests
         run: npm run test:auth-e2e
       - name: Smoke-test production Worker endpoints

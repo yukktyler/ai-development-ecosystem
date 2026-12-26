@@ -47,5 +47,5 @@ assert.match(css, /AI Command Center × Apple Liquid Glass/);
 assert.match(css, /data-theme="light"/);
 assert.match(i18n, /"Code Workspace":"កន្លែងធ្វើការកូដ"/);
 assert.match(i18n, /"AI Teams":"ក្រុម AI"/);
-assert.match(i18n, /"Automation":"ស្វ័យប្រវត្តិកម្ម"/);
+assert.match(i18n, /"Automation"\\s*:\\s*"ស្វ័យប្រវត្តិកម្ម"/);
 console.log("✓ AI Command Center × Liquid Glass shell preserves existing controls, access boundaries, Khmer/Chinese localization, responsive behavior and execution safeguards.");

@@ -16,7 +16,9 @@ assert.match(handler, /update = await env\.DB\.batch\(\[[\s\S]*UPDATE membership
 assert.ok(handler.includes('if (protectLastOwner) return json({ error: "The organization must retain at least one active Owner." }, 409);'),
   "database last-owner trigger races must fail closed with HTTP 409");
 
-assert.match(handler, /if \(\(update\[0\]\?\.meta\?\.changes \|\| 0\) !== 1\) \{[\s\S]*at least one active Owner[\s\S]*409/,
-  "a membership update that did not apply must never report success");
+assert.match(handler, /if \(\(update\[0\]\?\.meta\?\.changes \|\| 0\) < 1\) \{[\s\S]*Membership changed before this update[\s\S]*409/,
+  "a membership update with no matched row must conflict, while trigger side effects may increase D1 changes");
+assert.match(handler, /D1's changes count includes rows modified by AFTER triggers[\s\S]*only zero means the membership row was not matched/,
+  "membership update accounting must allow session-revocation trigger side effects");
 
 console.log("✓ Last active Owner protection is enforced by pre-check plus atomic database trigger, while non-Owner status changes remain available.");

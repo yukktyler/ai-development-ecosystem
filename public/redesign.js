@@ -23,8 +23,7 @@
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user">
       <div class="avatar" id="workspace-avatar">AI</div>
-      <div class="sidebar-user-info"><strong id="workspace-user-name">Workspace Owner</strong><span id="user-handle">@owner</span></div>
-      <button id="logout" class="secondary" type="button" aria-label="Sign out" title="Sign out">↗</button>
+      <div class="sidebar-user-info"><strong id="workspace-user-name">Workspace Owner</strong></div>
     </div>`;
   const content = document.createElement("div");
   content.className = "workspace-content";
@@ -42,6 +41,9 @@
   const foot = document.querySelector("main > .foot");
   if (foundation) content.append(foundation);
   if (foot) content.append(foot);
+  const identitySlot = sidebar.querySelector(".sidebar-user-info");
+  if (byId("user-handle")) identitySlot.append(byId("user-handle"));
+  if (byId("logout")) sidebar.querySelector(".sidebar-user").append(byId("logout"));
 
   const pages = {
     overview: ["Overview", "Your unified command center for projects, models and AI teams."],
@@ -99,7 +101,6 @@
   nav.forEach((button) => button.addEventListener("click", () => openPage(button.dataset.page)));
 
   const welcome = byId("welcome");
-  const handle = byId("user-handle");
   const updateIdentity = () => {
     const name = welcome?.textContent?.replace(/^Welcome,\s*/i, "").trim() || "Workspace Owner";
     byId("workspace-user-name").textContent = name;

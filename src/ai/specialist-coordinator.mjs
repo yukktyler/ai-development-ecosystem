@@ -156,7 +156,7 @@ export async function coordinateAssistantTasks(graph, gate, executeSpecialist, r
             ? "SPECIALIST_EXECUTION_CANCELLED"
             : "SPECIALIST_EXECUTION_FAILED";
         if (failureCode === "SPECIALIST_EXECUTION_CANCELLED" ||
-            attempt === options.maxAttempts) break;
+            failureCode === "SPECIALIST_TIMEOUT" || attempt === options.maxAttempts) break;
         if (options.retryDelayMs) {
           await new Promise(resolve => setTimeout(resolve, options.retryDelayMs));
         }

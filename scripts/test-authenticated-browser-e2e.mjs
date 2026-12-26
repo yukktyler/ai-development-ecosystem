@@ -71,7 +71,7 @@ try {
       await page.locator("#assistant-input").fill("Create a simple project plan for a demo website.");
       await page.locator("#assistant-send").click();
       await page.getByText("Request saved. AI execution remains paused; no model was called.").waitFor({ timeout: 15000 });
-      await page.getByText("Create a simple project plan for a demo website.").waitFor();
+      await page.locator("#assistant-messages").getByText("Create a simple project plan for a demo website.").waitFor();
 
       await page.locator("#open-projects").click();
       await page.locator("#projects-center:not(.hidden)").waitFor();

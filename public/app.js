@@ -1711,7 +1711,7 @@ function renderSecurityCenter(data) {
           await api("/api/security/members/" + encodeURIComponent(member.id), {
             method: "PATCH", body: JSON.stringify({ status: status.value })
           });
-          showMessage($("security-message"), "Member status updated. Non-active accounts have all sessions revoked.");
+          showMessage($("security-message"), "Membership status updated. Sessions in this workspace are revoked when access is suspended or disabled.");
           await loadSecurityCenter();
         } catch (error) { showMessage($("security-message"), error.message); status.value = member.status; status.disabled = false; }
       });

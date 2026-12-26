@@ -9,5 +9,3 @@ ALTER TABLE projects ADD COLUMN archived_at TEXT;
 
 CREATE UNIQUE INDEX idx_projects_org_name_unique ON projects(organization_id, lower(name));
 CREATE INDEX idx_projects_org_status ON projects(organization_id, status, updated_at DESC);
-
-INSERT INTO d1_migrations(name) VALUES ('0006_projects_code.sql');

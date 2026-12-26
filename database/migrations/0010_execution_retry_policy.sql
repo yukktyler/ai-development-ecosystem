@@ -13,5 +13,3 @@ CREATE INDEX IF NOT EXISTS idx_execution_jobs_retry_due
   ON execution_jobs(status, next_retry_at);
 CREATE INDEX IF NOT EXISTS idx_execution_jobs_lease_expiry
   ON execution_jobs(status, lease_expires_at);
-
-INSERT OR IGNORE INTO d1_migrations(name) VALUES ('0010_execution_retry_policy.sql');

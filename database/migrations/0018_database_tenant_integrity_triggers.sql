@@ -421,5 +421,3 @@ WHEN NEW.updated_by IS NOT NULL AND NOT EXISTS (
     AND m.user_id = NEW.updated_by AND m.status = 'active'
 )
 BEGIN SELECT RAISE(ABORT, 'AI policy updater is not an active organization member'); END;
-
-INSERT OR IGNORE INTO d1_migrations(name) VALUES ('0018_database_tenant_integrity_triggers.sql');

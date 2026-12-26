@@ -39,7 +39,8 @@
     "test:auth-e2e": "node scripts/test-auth-e2e.mjs",
     "test:public-ai-catalog": "node scripts/check-public-ai-model-catalog.mjs",
     "test:model-explorer-ui": "node scripts/check-model-explorer-ui.mjs",
-    "test:unified-model-router": "node scripts/test-unified-model-router.mjs"
+    "test:unified-model-router": "node scripts/test-unified-model-router.mjs",
+    "test:unified-registry": "node scripts/test-unified-registry.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

@@ -51,6 +51,10 @@ export type UnifiedModelRoutingPlan = {
   executionAllowed: false;
   providerCallsAllowed: false;
   paidFallbackAllowed: false;
+  registrySummary: { totalModels: number; publicCatalogModels: number; operationalModels: number; catalogOnlyModels: number; enabledOperationalModels: number; executableModels: number };
+  registryCandidates: Array<{ id: string; name: string; sources: string[]; modality: string; capabilities: string[]; catalogOnly: boolean; enabled: boolean; providerAdapterKey: string | null; adapterStatus: string; availability: string; pricing: string; executionEligible: false }>;
+  registryExecutionAllowed: false;
+  registryProviderCallsAllowed: false;
   reason: string;
 };
 

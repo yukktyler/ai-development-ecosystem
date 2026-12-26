@@ -63,15 +63,16 @@ Automated endpoint tests are not a substitute for authenticated end-to-end brows
 
 ## Current completion status
 
-The production control-plane and security-tested workflow foundation are deployed. The latest repository baseline verified on 2026-12-26 is:
+The production control-plane and security-tested workflow foundation are deployed. The latest repository baseline checked on 2026-12-26 is:
 
-- Main commit: `3fc6fc74fb9fabee2f00ee92c55b427f47f876c5`.
-- GitHub CI run: `#360` — successful on that exact commit, including isolated authenticated Worker E2E and production protected-endpoint checks.
-- Cloudflare Worker version: `147` — 100% production traffic at the latest account check.
-- Worker Version ID: `1c658e06-5f8a-4b87-aea6-bed9c8e9ad2f`.
+- Main commit: `9d68caa76fa7d88487bad501d1d90c9670f71bc2`.
+- GitHub Actions CI run: `#365` — completed successfully for that exact commit. Its `static-checks` job includes TypeScript, Worker bundle validation, localization and Thai-script policy, AI execution safety, database integrity, authenticated local Worker E2E, and production protected-endpoint smoke checks.
+- Cloudflare Worker version: `150` — the latest deployment currently serves 100% of production traffic.
+- Worker Version ID: `b14e2846-4102-43b1-801a-12b7d2e63d61`.
+- Worker Deployment ID: `9ee8d76b-1850-4633-ae60-9ce6a72dfdfa` (source: Wrangler; 100% assigned to version 150).
 - D1 migration ledger: through `0019_database_last_active_owner_invariant.sql`.
 - Production identity state: initialized Owner, organization, active membership, and active session.
-- Recent merges (`PR #46`–`#48`) changed E2E tests and documentation, not Worker runtime code. Worker version 147 has the same script ETag as version 145. CI's current health check compares a static release label; it does not cryptographically prove that a deployed Worker bundle was built from the exact latest Git SHA. Treat exact commit-to-deployment provenance as a remaining release-gate improvement, not as verified.
+- PR `#50` changed the Worker execution-graph validation and regression tests. Worker version 150 was uploaded and deployed after that merge. However, the deployed version metadata currently has no `workers/commit_sha` annotation, and CI's health check compares a static release label. Therefore the successful CI run proves the repository commit passed its checks, and Cloudflare confirms version 150 is serving 100% traffic, but the exact source-commit-to-deployed-bundle provenance is **not yet proven**. Keep that as an open release-gate item.
 
 ### Verified automated coverage
 

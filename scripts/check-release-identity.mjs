@@ -14,5 +14,5 @@ assert.match(source, /id:\s*env\.CF_VERSION_METADATA\.id/u, "Health endpoint mus
 assert.match(source, /tag:\s*env\.CF_VERSION_METADATA\.tag/u, "Health endpoint must return the Worker source tag");
 assert.match(workflow, /expected_sha="\$GITHUB_SHA"/u, "CI must compare the deployed Worker tag with the exact pushed commit");
 assert.match(workflow, /workerVersion\?\.tag===process\.argv\[2\]/u, "CI must reject a deployed Worker without the exact source commit tag");
-if (/[\\u0E00-\\u0E7F]/u.test(source + workflow + JSON.stringify(wrangler))) throw new Error("Thai script is prohibited.");
+if (/[\u0E00-\u0E7F]/u.test(source + workflow + JSON.stringify(wrangler))) throw new Error("Thai script is prohibited.");
 console.log("✓ CI deployment release identity matches the Worker health endpoint.");

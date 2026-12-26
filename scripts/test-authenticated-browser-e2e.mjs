@@ -109,7 +109,7 @@ try {
     assert.ok(dimensions.documentWidth <= dimensions.viewportWidth + 1,
       `${viewport.name}: horizontal overflow ${dimensions.documentWidth}px > ${dimensions.viewportWidth}px`);
     const bodyText = await page.locator("body").innerText();
-    assert.equal(/[\\u0E00-\\u0E7F]/u.test(bodyText), false, "Thai script must not appear in the UI");
+    assert.equal(/[\u0E00-\u0E7F]/u.test(bodyText), false, "Thai script must not appear in the UI");
     await context.close();
     console.log(`PASS ${viewport.name}: first-run/login, authenticated workspace, project, assistant, provider catalog, workflow view, logout, no overflow`);
   }

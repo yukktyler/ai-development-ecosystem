@@ -7,7 +7,7 @@ UPDATE auth_sessions
 SET organization_id = (
   SELECT m.organization_id
   FROM memberships m
-  WHERE m.user_id = auth_sessions.user_id
+  WHERE m.user_id = auth_sessions.user_id AND m.status = 'active'
   ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,
            m.organization_id
   LIMIT 1

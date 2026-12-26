@@ -17,7 +17,7 @@ def must_reject(label, sql, params=()):
     try:
         run(sql, params)
     except sqlite3.IntegrityError as error:
-        if not any(word in str(error).lower() for word in ("tenant", "membership", "member", "project", "immutable")):
+        if not any(word in str(error).lower() for word in ("tenant", "membership", "member", "project", "immutable", "owner")):
             raise AssertionError(f"{label}: unexpected integrity error: {error}") from error
         return
     raise AssertionError(f"{label}: invalid cross-tenant write was accepted")
@@ -66,6 +66,18 @@ must_reject("cross-organization assistant step", "INSERT INTO assistant_task_ste
 must_reject("credential created by non-member", "INSERT INTO provider_credentials (id,organization_id,provider_id,label,encrypted_secret,secret_iv,secret_hint,created_by) VALUES ('bad-cred','o1','openai','bad','cipher','iv','hint','u2')")
 must_reject("session for non-member", "INSERT INTO auth_sessions (id,user_id,organization_id,token_hash,expires_at) VALUES ('bad-session','u2','o1','bad-session-hash','2099-01-01T00:00:00Z')")
 
+# A single active Owner cannot be demoted, suspended, deleted, or account-disabled.
+must_reject("last active owner demotion", "UPDATE memberships SET role='admin' WHERE id='m1'")
+must_reject("last active owner suspension", "UPDATE memberships SET status='suspended' WHERE id='m1'")
+must_reject("last active owner deletion", "DELETE FROM memberships WHERE id='m1'")
+must_reject("last active owner account disable", "UPDATE users SET status='disabled' WHERE id='u1'")
+
+# A second active Owner allows a safe handoff or suspension of the first Owner.
+run("INSERT INTO users (id, username, password_hash) VALUES ('u3','user-three','hash')")
+run("INSERT INTO memberships (id,organization_id,user_id,role,status) VALUES ('m3','o1','u3','owner','active')")
+run("UPDATE memberships SET role='admin' WHERE id='m1'")
+run("UPDATE memberships SET role='owner' WHERE id='m1'")
+
 must_reject("cross-organization task reassignment", "UPDATE tasks SET assigned_agent_id='a2' WHERE id='t1'")
 must_reject("project tenant reassignment", "UPDATE projects SET organization_id='o2' WHERE id='p1'")
 must_reject("agent tenant reassignment", "UPDATE agents SET organization_id='o2' WHERE id='a1'")
@@ -87,7 +99,8 @@ for path in ROOT.rglob("*"):
         if any("\u0e00" <= char <= "\u0e7f" for char in text):
             raise AssertionError(f"Thai script found in {path.relative_to(ROOT)}")
 
-print("✓ D1 tenant integrity migration applies to the full migration history.")
+print("✓ D1 tenant integrity and last-owner migrations apply to the full migration history.")
 print("✓ Cross-organization and cross-project writes are rejected.")
 print("✓ Membership suspension revokes only matching organization sessions.")
+print("✓ The final active Owner cannot be demoted, suspended, deleted, or account-disabled.")
 print("✓ Repository Thai-script prohibition remains intact.")

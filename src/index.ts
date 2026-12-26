@@ -5,6 +5,7 @@ import { buildUnifiedModelRegistry } from "./ai/unified-model-registry.mjs";
 import { buildAssistantExecutionGraph } from "./ai/task-orchestrator.mjs";
 import { buildUnifiedCollaborationPlan } from "./ai/unified-collaboration-engine.mjs";
 import { evaluateAssistantExecutionGate, buildAssistantTaskContext } from "./ai/execution-engine.mjs";
+import { safeProviderEndpoint } from "./security/provider-endpoint.mjs";
 
 export interface Env {
   DB: D1Database;
@@ -236,27 +237,6 @@ async function decryptProviderSecret(
     toArrayBuffer(fromBase64url(ciphertext))
   );
   return new TextDecoder().decode(plaintext);
-}
-
-function safeProviderEndpoint(value: unknown): string | null {
-  if (typeof value !== "string" || value.length > 512) return null;
-  try {
-    const url = new URL(value);
-    const host = url.hostname.toLowerCase();
-    const ipLiteral = host.startsWith("[") || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host);
-    const privateHost =
-      host === "localhost" ||
-      host.endsWith(".localhost") ||
-      host.endsWith(".local") ||
-      host.endsWith(".internal") ||
-      /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2[0-9]|3[01])\.)/.test(host) ||
-      host === "0.0.0.0";
-    if (url.protocol !== "https:" || (url.port !== "" && url.port !== "443") ||
-        url.username || url.password || url.search || url.hash || ipLiteral || privateHost) return null;
-    return url.origin + url.pathname.replace(/\/+$/, "");
-  } catch {
-    return null;
-  }
 }
 
 async function credentialEncryptionReady(env: Env): Promise<boolean> {

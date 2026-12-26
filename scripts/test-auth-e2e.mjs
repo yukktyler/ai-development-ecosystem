@@ -144,6 +144,33 @@ try {
   });
   expectStatus(secondOrgLogin, 200, "login selects second organization");
   const secondOrgCookie = secondOrgLogin.cookie;
+
+  const credentialCreate = await request("/api/providers/credentials", {
+    method: "POST", cookie: ownerCookie,
+    body: { providerId: "openai", label: "E2E Private Credential", apiKey: "sk-test-credential-never-call" }
+  });
+  expectStatus(credentialCreate, 201, "first organization stores encrypted provider credential");
+  const credentialId = credentialCreate.data.credential.id;
+  assert.ok(credentialId, "created provider credential must have an ID");
+  assert.equal(credentialCreate.data.credential.secret_hint, "••••call");
+  assert.equal(JSON.stringify(credentialCreate.data).includes("encrypted_secret"), false,
+    "credential creation response must never expose encrypted secret material");
+  assert.equal(JSON.stringify(credentialCreate.data).includes("sk-test-credential-never-call"), false,
+    "credential creation response must never echo the submitted API key");
+  const firstOrgCredentials = await request("/api/providers/credentials", { cookie: ownerCookie });
+  expectStatus(firstOrgCredentials, 200, "first organization reads its provider credentials");
+  assert.equal(firstOrgCredentials.data.credentials.length, 1);
+  assert.equal(firstOrgCredentials.data.credentials[0].id, credentialId);
+  assert.equal(JSON.stringify(firstOrgCredentials.data).includes("encrypted_secret"), false,
+    "credential list must never expose encrypted secret material");
+  const secondOrgCredentials = await request("/api/providers/credentials", { cookie: secondOrgCookie });
+  expectStatus(secondOrgCredentials, 200, "second organization reads its provider credentials");
+  assert.equal(secondOrgCredentials.data.credentials.length, 0,
+    "second organization must not see first organization's provider credentials");
+  expectStatus(await request(`/api/providers/credentials/${credentialId}`, {
+    method: "DELETE", cookie: secondOrgCookie
+  }), 404, "second organization cannot delete first organization's provider credential");
+
   const secondOrgProjects = await request("/api/projects", { cookie: secondOrgCookie });
   expectStatus(secondOrgProjects, 200, "second organization project list");
   assert.equal(secondOrgProjects.data.projects.length, 0,

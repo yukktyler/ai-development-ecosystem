@@ -2417,7 +2417,7 @@ async function scheduleDueExecutionRetries(env: Env): Promise<void> {
            AND EXISTS (SELECT 1 FROM workflow_runs wr JOIN projects p ON p.id = wr.project_id WHERE wr.id = workflow_steps.workflow_run_id AND p.organization_id = ?)
            AND EXISTS (SELECT 1 FROM execution_jobs WHERE id = ? AND organization_id = ? AND status = 'queued' AND retry_count = ?)
            AND EXISTS (SELECT 1 FROM execution_events WHERE id = ? AND organization_id = ?)`
-      ).bind(job.workflow_run_id, job.id, job.organization_id, nextRetryCount, eventId, job.organization_id),
+      ).bind(job.workflow_run_id, job.organization_id, job.id, job.organization_id, nextRetryCount, eventId, job.organization_id),
       env.DB.prepare(
         `UPDATE workflow_runs SET status = 'queued', finished_at = NULL, error_json = NULL
          WHERE id = ? AND status = 'failed'

@@ -14,6 +14,7 @@
     "db:apply:remote": "wrangler d1 migrations apply ai-development-ecosystem --remote",
     "cf:types": "wrangler types",
     "test:i18n": "node scripts/check-i18n.mjs",
+    "test:no-thai": "node scripts/check-no-thai.mjs",
     "test:workers-ai-catalog": "node scripts/check-workers-ai-catalog.mjs",
     "test:ai-execution-safety": "node scripts/check-ai-execution-safety.mjs",
     "test:model-router": "node scripts/check-model-router.mjs",

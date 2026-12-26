@@ -30,6 +30,8 @@ jobs:
           node --check scripts/test-production-browser-smoke.mjs
       - name: Verify localization dictionary integrity
         run: npm run test:i18n
+      - name: Enforce prohibited-script policy across the repository
+        run: npm run test:no-thai
       - name: Verify free-tier Workers AI catalog safety
         run: npm run test:workers-ai-catalog
       - name: Verify unified public AI model catalog

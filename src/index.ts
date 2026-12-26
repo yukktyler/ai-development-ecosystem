@@ -151,12 +151,12 @@ async function audit(
   ).bind(crypto.randomUUID(), organizationId, actorType, actorId, action, outcome).run();
 }
 
-async function createSession(env: Env, userId: string): Promise<{ token: string; expiresAt: string }> {
+async function createSession(env: Env, userId: string, organizationId: string): Promise<{ token: string; expiresAt: string }> {
   const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString();
   await env.DB.prepare(
-    "INSERT INTO auth_sessions (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)"
-  ).bind(crypto.randomUUID(), userId, await digest(token), expiresAt).run();
+    "INSERT INTO auth_sessions (id, user_id, organization_id, token_hash, expires_at) VALUES (?, ?, ?, ?, ?)"
+  ).bind(crypto.randomUUID(), userId, organizationId, await digest(token), expiresAt).run();
   return { token, expiresAt };
 }
 
@@ -175,9 +175,8 @@ async function currentUser(request: Request, env: Env): Promise<UserRow | null> 
     `SELECT u.id, u.username, u.display_name, u.status, m.organization_id, m.role
      FROM auth_sessions s
      JOIN users u ON u.id = s.user_id
-     JOIN memberships m ON m.user_id = u.id
+     JOIN memberships m ON m.user_id = u.id AND m.organization_id = s.organization_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND u.status = 'active' AND m.status = 'active'
-     ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END
      LIMIT 1`
   ).bind(await digest(token), new Date().toISOString()).first<UserRow>();
 }
@@ -1550,14 +1549,14 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
     const [members, sessions, logs] = await Promise.all([
       env.DB.prepare(
         "SELECT u.id, u.username, u.display_name, CASE WHEN u.status <> 'active' THEN u.status ELSE m.status END AS status, u.created_at, m.role, " +
-        "(SELECT COUNT(*) FROM auth_sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS active_sessions " +
+        "(SELECT COUNT(*) FROM auth_sessions s WHERE s.user_id = u.id AND s.organization_id = m.organization_id AND s.expires_at > ?) AS active_sessions " +
         "FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? " +
         "ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'developer' THEN 2 ELSE 3 END, u.username"
       ).bind(new Date().toISOString(), user.organization_id).all(),
       env.DB.prepare(
         "SELECT s.id, s.created_at, s.expires_at, u.id AS user_id, u.username, u.display_name, m.role " +
         "FROM auth_sessions s JOIN users u ON u.id = s.user_id JOIN memberships m ON m.user_id = u.id " +
-        "WHERE m.organization_id = ? AND s.expires_at > ? ORDER BY s.created_at DESC LIMIT 100"
+        "WHERE m.organization_id = ? AND s.organization_id = m.organization_id AND s.expires_at > ? ORDER BY s.created_at DESC LIMIT 100"
       ).bind(user.organization_id, new Date().toISOString()).all(),
       env.DB.prepare(
         "SELECT id, actor_type, actor_id, action, resource_type, resource_id, outcome, created_at " +
@@ -1607,7 +1606,7 @@ async function handleSecurity(request: Request, env: Env, path: string): Promise
     if (!target) return json({ error: "Member not found" }, 404);
     if (["owner", "admin"].includes(target.role) && user.role !== "owner") return json({ error: "Only an Owner can revoke Owner or Admin sessions." }, 403);
     if (target.id === user.id) return json({ error: "Use Sign out to end your current session." }, 409);
-    const result = await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id = ?").bind(target.id).run();
+    const result = await env.DB.prepare("DELETE FROM auth_sessions WHERE user_id = ? AND organization_id = ?").bind(target.id, user.organization_id).run();
     await audit(env, "security.member.sessions_revoke", user.id, "success", user.organization_id, "user");
     return json({ success: true, revoked: result.meta?.changes || 0 });
   }
@@ -1735,7 +1734,7 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
     if (!created) return json({ error: "Owner setup has already been completed." }, 409);
     await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?").bind(bootstrapAttemptKey).run();
     await audit(env, "owner.bootstrap", userId, "success", organizationId, "user");
-    const session = await createSession(env, userId);
+    const session = await createSession(env, userId, organizationId);
     return json({ success: true, user: { id: userId, username, display_name: displayName || username, organization_id: organizationId, role: "owner" } }, 201, {
       "Set-Cookie": cookieHeader(session.token, SESSION_DAYS * 86400)
     });
@@ -1778,24 +1777,36 @@ async function handleAuth(request: Request, env: Env, path: string): Promise<Res
       return json({ error: `Too many attempts. Try again in ${Math.ceil(retryAfter / 60)} minute(s).` }, 429, { "Retry-After": String(retryAfter) });
     }
 
-    const user = await env.DB.prepare(
+    const memberships = await env.DB.prepare(
       `SELECT u.id, u.username, u.display_name, u.status, u.password_hash,
-              m.organization_id, m.role
-       FROM users u JOIN memberships m ON m.user_id = u.id
+              m.organization_id, m.role, o.name AS organization_name
+       FROM users u
+       JOIN memberships m ON m.user_id = u.id
+       JOIN organizations o ON o.id = m.organization_id
        WHERE u.username = ? AND u.status = 'active' AND m.status = 'active'
-       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END
-       LIMIT 1`
-    ).bind(username).first<UserRow>();
+       ORDER BY o.name COLLATE NOCASE, m.organization_id`
+    ).bind(username).all<UserRow & { organization_name: string }>();
+    const candidates = memberships.results || [];
+    const account = candidates[0];
     // Always perform one PBKDF2 verification, including unknown or disabled accounts.
-    const passwordMatches = await verifyPassword(password, user?.password_hash || DUMMY_PASSWORD_HASH);
-    const valid = !!user && user.status === "active" && passwordMatches;
-    if (!valid || !user) {
+    const passwordMatches = await verifyPassword(password, account?.password_hash || DUMMY_PASSWORD_HASH);
+    if (!account || account.status !== "active" || !passwordMatches) {
       await audit(env, "auth.login", null, "failure");
       return json({ error: "Invalid username or password" }, 401);
     }
 
+    const requestedOrganizationId = typeof body.organizationId === "string" ? body.organizationId : "";
+    if (candidates.length > 1 && !requestedOrganizationId) {
+      return json({
+        requiresOrganizationSelection: true,
+        organizations: candidates.map(item => ({ id: item.organization_id, name: item.organization_name, role: item.role }))
+      }, 200);
+    }
+    const user = candidates.find(item => item.organization_id === (requestedOrganizationId || account.organization_id));
+    if (!user) return json({ error: "You do not have an active membership in that organization." }, 403);
+
     await env.DB.prepare("DELETE FROM auth_login_attempts WHERE attempt_key = ?").bind(attemptKey).run();
-    const session = await createSession(env, user.id);
+    const session = await createSession(env, user.id, user.organization_id);
     await audit(env, "auth.login", user.id, "success", user.organization_id, "user");
     return json({ success: true, user: { id: user.id, username: user.username, display_name: user.display_name, organization_id: user.organization_id, role: user.role } }, 200, {
       "Set-Cookie": cookieHeader(session.token, SESSION_DAYS * 86400)

@@ -1,5 +1,5 @@
 -- Idempotent, auditable reservations for the account-wide Cloudflare Workers AI free quota.
--- Triggers keep the ledger and daily aggregate in one SQLite statement/transaction.
+-- Triggers keep the ledger and daily aggregate in the same SQLite statement/transaction.
 -- This infrastructure never enables or performs provider calls.
 CREATE TABLE IF NOT EXISTS workers_ai_quota_reservation_ledger (
   id TEXT PRIMARY KEY,
@@ -19,6 +19,8 @@ CREATE INDEX IF NOT EXISTS idx_workers_ai_quota_reservations_day_status
 CREATE TRIGGER IF NOT EXISTS trg_workers_ai_quota_reservation_before_insert
 BEFORE INSERT ON workers_ai_quota_reservation_ledger
 BEGIN
+  SELECT CASE WHEN NEW.status <> 'reserved' OR NEW.actual_neurons IS NOT NULL
+    THEN RAISE(ABORT, 'WORKERS_AI_RESERVATION_MUST_START_RESERVED') END;
   SELECT CASE WHEN NOT EXISTS (
     SELECT 1
     FROM workers_ai_quota_daily_reservations
@@ -39,12 +41,14 @@ BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_workers_ai_quota_reservation_before_update
-BEFORE UPDATE OF usage_day, reserved_neurons, status ON workers_ai_quota_reservation_ledger
+BEFORE UPDATE OF usage_day, reserved_neurons, status, actual_neurons ON workers_ai_quota_reservation_ledger
 BEGIN
   SELECT CASE WHEN OLD.status <> 'reserved'
     OR NEW.usage_day <> OLD.usage_day
     OR NEW.reserved_neurons <> OLD.reserved_neurons
     OR NEW.status NOT IN ('consumed', 'released')
+    OR (NEW.status = 'consumed' AND NEW.actual_neurons IS NULL)
+    OR (NEW.status = 'released' AND NEW.actual_neurons IS NOT NULL)
     THEN RAISE(ABORT, 'WORKERS_AI_RESERVATION_IMMUTABLE_OR_SETTLED') END;
   SELECT CASE WHEN NOT EXISTS (
     SELECT 1 FROM workers_ai_quota_daily_reservations
@@ -59,7 +63,7 @@ BEGIN
   UPDATE workers_ai_quota_daily_reservations
   SET reserved_neurons = reserved_neurons - OLD.reserved_neurons,
       observed_used_neurons = observed_used_neurons +
-        CASE WHEN NEW.status = 'consumed' THEN COALESCE(NEW.actual_neurons, 0) ELSE 0 END,
+        CASE WHEN NEW.status = 'consumed' THEN NEW.actual_neurons ELSE 0 END,
       updated_at = CURRENT_TIMESTAMP
   WHERE usage_day = OLD.usage_day;
 END;

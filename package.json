@@ -46,7 +46,8 @@
     "test:browser-e2e": "node scripts/test-authenticated-browser-e2e.mjs",
     "test:provider-endpoint": "node scripts/test-provider-endpoint.mjs",
     "test:workspace-redesign": "node scripts/check-workspace-redesign.mjs",
-    "test:workers-ai-quota": "node scripts/test-workers-ai-quota.mjs"
+    "test:workers-ai-quota": "node scripts/test-workers-ai-quota.mjs",
+    "test:workers-ai-quota-db": "python3 scripts/test-workers-ai-quota-db.py"
   },
   "devDependencies": {
     "typescript": "5.9.3",

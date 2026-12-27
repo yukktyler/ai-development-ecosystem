@@ -6,7 +6,11 @@
  * change the global AI execution lock.
  */
 
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+function validUsageDay(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+}
 
 function validPositiveInteger(value) {
   return Number.isSafeInteger(value) && value > 0;
@@ -23,7 +27,7 @@ export async function reserveWorkersAiQuota(db, { id, requestId, usageDay, neuro
   if (typeof id !== "string" || !id.trim() || typeof requestId !== "string" || !requestId.trim()) {
     throw new TypeError("Reservation and request IDs are required.");
   }
-  if (typeof usageDay !== "string" || !DAY_PATTERN.test(usageDay) || !validPositiveInteger(neurons)) {
+  if (!validUsageDay(usageDay) || !validPositiveInteger(neurons)) {
     throw new TypeError("A valid UTC usage day and positive neuron reservation are required.");
   }
 

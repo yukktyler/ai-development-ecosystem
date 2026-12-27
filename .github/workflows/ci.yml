@@ -63,6 +63,8 @@ jobs:
         run: npm run test:workers-ai-adapter
       - name: Verify atomic Workers AI free-quota reservations
         run: npm run test:workers-ai-quota
+      - name: Verify Workers AI quota trigger atomicity in SQLite
+        run: npm run test:workers-ai-quota-db
       - name: Verify durable assistant task persistence
         run: npm run test:assistant-task-persistence
       - name: Verify central assistant task visualization

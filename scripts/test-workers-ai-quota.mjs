@@ -8,9 +8,11 @@ const gate = await readFile(new URL("../src/ai/execution-gate.ts", import.meta.u
 assert.ok(migration.includes("request_id TEXT NOT NULL UNIQUE"));
 assert.ok(migration.includes("REFERENCES workers_ai_quota_daily_reservations"));
 assert.ok(migration.includes("WORKERS_AI_QUOTA_LIMIT_REACHED"));
+assert.ok(migration.includes("WORKERS_AI_RESERVATION_MUST_START_RESERVED"));
 assert.ok(migration.includes("trg_workers_ai_quota_reservation_after_insert"));
 assert.ok(migration.includes("trg_workers_ai_quota_reservation_after_update"));
-assert.ok(source.includes("const DAY_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;"));
+assert.ok(migration.includes("UPDATE OF usage_day, reserved_neurons, status, actual_neurons"));
+assert.ok(source.includes("new Date(timestamp).toISOString().slice(0, 10) === value"));
 assert.ok(source.includes("INSERT INTO workers_ai_quota_reservation_ledger"));
 assert.ok(source.includes("WORKERS_AI_QUOTA_LIMIT_REACHED"));
 assert.ok(!source.includes("db.batch("));
